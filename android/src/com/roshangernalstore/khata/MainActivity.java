@@ -24,7 +24,7 @@ public class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private static final int SAVE = 1, OPEN = 2, CONTACT = 4;
     private WebView web;
-    private String pendingBackup;
+    private String pendingBackup, pendingContact;
     private ValueCallback<Uri[]> fileCallback;
 
     @Override protected void onCreate(Bundle state) {
@@ -106,12 +106,28 @@ public class MainActivity extends Activity {
         try (Cursor c = getContentResolver().query(uri, new String[]{Phone.DISPLAY_NAME, Phone.NUMBER}, null, null, null)) {
             if (c == null || !c.moveToFirst()) return;
             String name = c.getString(0), number = c.getString(1);
-            web.evaluateJavascript("appContact(" + JSONObject.quote(name == null ? "" : name) + "," + JSONObject.quote(number == null ? "" : number) + ")", r -> web.postDelayed(() -> {
-                // The amount field is ready now: open the keyboard.
-                web.requestFocus();
-                getSystemService(InputMethodManager.class).showSoftInput(web, 0);
-            }, 300));
+            pendingContact = "appContact(" + JSONObject.quote(name == null ? "" : name) + "," + JSONObject.quote(number == null ? "" : number) + ")";
+            if (hasWindowFocus()) showContact();
         } catch (RuntimeException e) { android.util.Log.e("Khata", "contact", e); }
+    }
+
+    // The keyboard opens only while this app is in front, so the contact waits for that.
+    @Override public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if (focused) showContact();
+    }
+    private void showContact() {
+        if (pendingContact == null) return;
+        String js = pendingContact;
+        pendingContact = null;
+        web.requestFocus();
+        web.evaluateJavascript(js, r -> openKeyboard(6));
+    }
+    private void openKeyboard(int tries) {
+        web.postDelayed(() -> {
+            boolean open = getSystemService(InputMethodManager.class).showSoftInput(web, 0);
+            if (!open && tries > 1) openKeyboard(tries - 1);
+        }, 250);
     }
 
     @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }

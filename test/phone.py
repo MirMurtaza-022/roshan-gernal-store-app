@@ -37,6 +37,13 @@ def press(n):
     a, b, c, d = map(int, re.findall(r'-?\d+', n.get('bounds')))
     sh(f'input tap {(a + c) // 2} {(b + d) // 2}'); time.sleep(.8)
 def tap(pattern, timeout=40): press(find(pattern, timeout))
+def tap_to(pattern, result):
+    # A message from a slow virtual phone can block a tap. Tap again only if the new screen did not open.
+    for _ in range(4):
+        tap(pattern)
+        try: return find(result, 10)
+        except AssertionError: pass
+    raise AssertionError(f'{pattern} did not open {result}')
 def edits():
     for _ in range(8):
         found = [n for n in nodes() if n.get('class') == 'android.widget.EditText']

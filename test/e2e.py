@@ -25,11 +25,14 @@ def main():
     sh(f'am force-stop {PKG}'); launch(); find('^Give more to Ali$'); find('Rs 700')
 
     step('the same person takes 500 more')
-    tap('^Give more to Ali$'); time.sleep(1); field(0, '500'); find('Rs 1,200'); shot('06-more'); tap('^Save$'); find('^Give more to Ali$'); find('Rs 1,200')
+    tap_to('^Give more to Ali$', '^I gave: Ali$'); time.sleep(1); field(0, '500'); find('Rs 1,200'); shot('06-more'); tap('^Save$'); find('^Give more to Ali$'); find('Rs 1,200')
 
     step('add a person from contacts')
     tap('^Add person$'); tap('^Choose from contacts'); time.sleep(2); shot('07-contacts'); tap('^Hamid'); find('^Hamid$'); time.sleep(1)
-    assert 'mInputShown=true' in sh('dumpsys input_method'), 'keyboard is not open'
+    end = time.time() + 12
+    while 'mInputShown=true' not in sh('dumpsys input_method'):
+        assert time.time() < end, 'keyboard is not open'
+        time.sleep(1)
     fields = [n.get('text') for n in edits()]
     assert fields[0] == 'Hamid' and fields[1].replace(' ', '') == '+923111234567', fields
     sh("input text '1000'"); time.sleep(1); shot('08-contact-form'); tap('^Save$'); find('^Hamid$'); find('Rs 1,000')
@@ -64,7 +67,11 @@ def main():
     sh('input keyevent HOME')
     y, m = map(int, sh('date +%Y-%m').strip().split('-'))
     sh(f'date {m:02}{calendar.monthrange(y, m)[1]:02}1905{y}.00'); sh('am broadcast -a android.intent.action.TIME_SET', False); time.sleep(6)
-    sh('cmd statusbar expand-notifications'); find('مہینے کا آخر: یاد دہانی بھیجیں'); shot('13-notification')
+    for _ in range(5):
+        sh('cmd statusbar expand-notifications'); time.sleep(2)
+        try: find('مہینے کا آخر: یاد دہانی بھیجیں', 8); break
+        except AssertionError: pass
+    find('مہینے کا آخر: یاد دہانی بھیجیں', 5); shot('13-notification')
     tap('مہینے کا آخر: یاد دہانی بھیجیں'); find('مہینے کے آخر کی یاد دہانی کا وقت ہے'); shot('14-due')
     sh('input keyevent HOME'); sh('input swipe 540 1800 540 500'); time.sleep(3); shot('15-logo')
 run(main)
