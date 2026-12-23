@@ -71,7 +71,7 @@ const hue = s => [...s].reduce((h, ch) => (h * 31 + ch.codePointAt(0)) % 6, 0);
 const initials = name => { const p = name.trim().split(/\s+/).filter(Boolean); return p.length ? [...p[0]][0] + (p.length > 1 && /^[\x00-\x7f]+$/.test(name) ? [...p.at(-1)][0] : '') : '?'; };
 const avatar = (name, big = '') => `<span class="av h${hue(name.trim())} ${big}" aria-hidden="true">${esc(initials(name).toUpperCase())}</span>`;
 const lastOf = id => entriesOf(id).reduce((a, e) => !a || e.date > a.date || (e.date === a.date && e.createdAt > a.createdAt) ? e : a, null);
-const noteOf = e => e.note || t(e.type === 'gave' ? 'gaveDefault' : 'gotDefault');
+const noteOf = e => e.note || t(e.type === 'gave' || e.took ? 'gaveDefault' : 'gotDefault');
 
 function balanceLabel(b) {
   if (b > 0) return `<span class="amt gave">${cash(b)}</span>`;
@@ -158,7 +158,7 @@ function openForm(title, html, onSave) {
     busy = false;
   };
   // Enter goes to the next field, so that it cannot save before the amount is written.
-  const inputs = [...form.querySelectorAll('.fields input')];
+  const inputs = [...form.querySelectorAll('.fields input:not([type=radio])')];
   inputs.forEach((el, i) => { el.enterKeyHint = i < inputs.length - 1 ? 'next' : 'done'; });
   form.onkeydown = ev => {
     const next = inputs[inputs.indexOf(ev.target) + 1];
@@ -168,7 +168,7 @@ function openForm(title, html, onSave) {
   dialog.scrollTop = 0;
   return form;
 }
-const amountField = (label, value = '', full = 0) => `<label class="money">${esc(label)}<span class="moneybox"><i>${esc(settings.currency)}</i><input class="amount-input" name="amount" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(value)}"></span></label>
+const amountField = (label, value = '', full = 0, choice = '') => `<div class="money"><label for="amount">${esc(label)}</label>${choice}<span class="moneybox"><i>${esc(settings.currency)}</i><input class="amount-input" id="amount" name="amount" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(value)}"></span></div>
   <div class="chips center">${[100, 500, 1000].map(n => `<button type="button" class="chip" data-act="plus" dir="ltr" data-id="${n}">+${n.toLocaleString('en-US')}</button>`).join('')}${full > 0 ? `<button type="button" class="chip" data-act="full" data-id="${full / 100}">${w('full')}</button>` : ''}</div>`;
 const nameAndPhone = p => `<label>${w('name')}<input name="name" maxlength="80" autocomplete="off" value="${esc(p?.name)}"></label>
   <label>${w('phone')}<input name="phone" type="tel" dir="ltr" autocomplete="off" placeholder="0300 1234567" value="${esc(p?.phone)}"><small>${w('phoneHint')}</small></label>`;
@@ -190,9 +190,12 @@ function editForm(p) {
   picked = (name, phone) => { form.elements.name.value = name; form.elements.phone.value = phone; };
 }
 
+// 'gave': they took from you, so they must pay. 'got': you took from them, so you must pay.
+const whoTook = () => `<div class="who" role="radiogroup" aria-label="${w('amount')}">${[['gave', 'theyTook'], ['got', 'youTook']].map(([type, word], i) => `<label class="${type}"><input type="radio" name="type" value="${type}"${i ? '' : ' checked'}><span>${w(word)}</span></label>`).join('')}</div>`;
+
 function addForm() {
   let warned = '';
-  const form = openForm(t('addPerson'), `<div id="face">${avatar('', 'xl')}</div>${contactButton()}<div id="same"></div>${nameAndPhone()}${amountField(t('took'))}
+  const form = openForm(t('addPerson'), `<div id="face">${avatar('', 'xl')}</div>${contactButton()}<div id="same"></div>${nameAndPhone()}${amountField(t('amount'), '', 0, whoTook())}
     <label>${w('what')}<input name="note" maxlength="120" autocomplete="off" placeholder="${w('whatGave')}"></label>`, async f => {
     const name = f.name.trim(), phone = f.phone.trim(), now = Date.now(), d = c.normalizePhone(phone, settings.countryCode);
     if (!name) return t('eName');
@@ -201,7 +204,7 @@ function addForm() {
     if (amount === null) return t('eAmount');
     if (d && warned !== d && livePeople().some(p => c.normalizePhone(p.phone, settings.countryCode) === d)) { warned = d; dialog.scrollTop = 0; return t('eSame'); }
     const id = crypto.randomUUID();
-    await commit({ people: [{ id, createdAt: now, name, phone, updatedAt: now }], entries: amount ? [{ id: crypto.randomUUID(), personId: id, type: 'gave', amount, note: f.note.trim(), date: c.isoDate(new Date()), createdAt: now, updatedAt: now }] : [] });
+    await commit({ people: [{ id, createdAt: now, name, phone, updatedAt: now }], entries: amount ? [{ id: crypto.randomUUID(), personId: id, type: f.type, ...(f.type === 'got' && { took: true }), amount, note: f.note.trim(), date: c.isoDate(new Date()), createdAt: now, updatedAt: now }] : [] });
     location.hash = `#/p/${id}`;
     say(t('saved'));
   });
@@ -215,7 +218,7 @@ function addForm() {
   picked = (name, phone) => {
     const d = c.normalizePhone(phone, settings.countryCode), old = d && livePeople().find(p => c.normalizePhone(p.phone, settings.countryCode) === d);
     // The friend is already here: go directly to the new amount.
-    if (old) return entryForm(old.id, 'gave', null, el.amount.value, el.note.value);
+    if (old) return entryForm(old.id, el.type.value, null, el.amount.value, el.note.value);
     el.name.value = name; el.phone.value = phone; refresh(); el.amount.focus();
   };
 }
@@ -287,7 +290,7 @@ const actions = {
   'add-person': addForm,
   'edit-person': () => editForm(currentPerson()),
   more: id => entryForm(id, 'gave'),
-  same: id => { const el = dialog.querySelector('form').elements; entryForm(id, 'gave', null, el.amount.value, el.note.value); },
+  same: id => { const el = dialog.querySelector('form').elements; entryForm(id, el.type.value, null, el.amount.value, el.note.value); },
   gave: () => entryForm(currentPerson().id, 'gave'),
   got: () => entryForm(currentPerson().id, 'got'),
   plus: n => setAmount(now => now + n * 100),
