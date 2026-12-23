@@ -40,7 +40,7 @@ def main():
 
     step('I took goods from a new person')
     tap_to('^Add person$', '^WhatsApp number'); find('^They took$'); tap('^You took$'); time.sleep(1)
-    field(0, 'Bilal'); field(2, '400'); field_is_clear(); shot('09b-you-took'); tap('^Save$'); find('^You must pay$'); find('Rs 400'); shot('09c-you-took-saved')
+    field(0, 'Bilal'); sh('input keyevent ENTER'); time.sleep(1.2); next_field('400'); field_is_clear(); shot('09b-you-took'); tap('^Save$'); find('^You must pay$'); find('Rs 400'); shot('09c-you-took-saved')
     sh('input keyevent BACK'); find('Rs 2,200'); find('Rs 400'); find('^Give more to Bilal$')
 
     step('a contact who is already here opens the new amount directly')
