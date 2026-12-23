@@ -69,6 +69,15 @@ def settle():
         if calm == 2: break
         time.sleep(8)
     print('phone load', load, flush=True)
+def field_is_clear():
+    # The field in use must be fully above the Save button when the keyboard is open.
+    for _ in range(6):
+        all_nodes = nodes(); box = lambda n: list(map(int, re.findall(r'-?\d+', n.get('bounds'))))
+        used = [box(n) for n in all_nodes if n.get('class') == 'android.widget.EditText' and n.get('focused') == 'true']
+        save = [box(n) for n in all_nodes if label(n) == 'Save']
+        if used and save and used[0][3] <= save[0][1] and used[0][3] - used[0][1] > 60: return
+        time.sleep(1)
+    raise AssertionError(f'Save covers the field: {used} {save}')
 def next_field(text):
     sh('input keyevent ENTER'); time.sleep(1.2)
     now = [n for n in edits() if n.get('focused') == 'true']

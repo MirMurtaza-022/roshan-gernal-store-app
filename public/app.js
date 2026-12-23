@@ -336,6 +336,10 @@ document.addEventListener('submit', ev => {
   });
 });
 addEventListener('hashchange', () => { if (dialog.open) dialog.close(); render(); toNewest(); });
+// The keyboard makes the screen smaller: keep the field in use above the Save button.
+const showField = () => { if (dialog.open && dialog.contains(document.activeElement) && document.activeElement.matches('input')) document.activeElement.scrollIntoView({ block: 'center' }); };
+addEventListener('resize', () => requestAnimationFrame(showField));
+dialog.addEventListener('focusin', () => requestAnimationFrame(showField));
 // Refresh when the app comes back: the date can be different now. Keep typed text on Settings.
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !location.hash.startsWith('#/settings')) render(); });
 onOtherTab(() => run(async () => { await reload(); if (!location.hash.startsWith('#/settings')) render(); }));

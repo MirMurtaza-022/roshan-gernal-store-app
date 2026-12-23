@@ -15,7 +15,7 @@ def main():
 
     step('write a person who took 1,000')
     tap('^Add person$'); time.sleep(1); shot('02-form')
-    field(0, 'Ali'); next_field('03001234567'); next_field('1000'); shot('03-form-keyboard')
+    field(0, 'Ali'); next_field('03001234567'); next_field('1000'); field_is_clear(); shot('03-form-keyboard')
     tap('^Save$'); allow(); find('Rs 1,000')
 
     step('get 300')
@@ -35,7 +35,7 @@ def main():
         time.sleep(1)
     fields = [n.get('text') for n in edits()]
     assert fields[0] == 'Hamid' and fields[1].replace(' ', '') == '+923111234567', fields
-    sh("input text '1000'"); time.sleep(1); shot('08-contact-form'); tap('^Save$'); find('^Hamid$'); find('Rs 1,000')
+    field_is_clear(); sh("input text '1000'"); time.sleep(1); field_is_clear(); shot('08-contact-form'); tap('^Save$'); find('^Hamid$'); find('Rs 1,000')
     sh('input keyevent BACK'); find('Rs 2,200'); shot('09-home')
 
     step('a contact who is already here opens the new amount directly')
@@ -50,8 +50,12 @@ def main():
     sh('input keyevent BACK'); find('You will get')
 
     step('save a backup, erase the app, restore')
-    tap('^Settings$'); find('^Shop name'); sh('input swipe 500 1500 500 300'); time.sleep(1); tap('^Save backup$'); time.sleep(2); tap('(?i)^save$'); time.sleep(3)
-    files = sh('find /sdcard/ -name "roshan-gernal-store-*.json" 2>/dev/null', False).split()
+    tap('^Settings$'); find('^Shop name'); sh('input swipe 500 1500 500 300'); time.sleep(1); tap('^Save backup$')
+    find('^roshan-gernal-store-.*'); tap('(?i)^save$'); find('^Backup$')
+    for _ in range(10):
+        files = sh('find /sdcard/ -name "roshan-gernal-store-*.json" -size +0 2>/dev/null', False).split()
+        if files: break
+        time.sleep(1)
     assert files, 'backup file is missing'
     sh(f'pm clear {PKG}'); time.sleep(4); launch(); find('Your khata is empty')
     tap('^Settings$'); find('^Shop name'); sh('input swipe 500 1500 500 300'); time.sleep(1); tap('^Restore backup$'); time.sleep(2); tap(r'^roshan-gernal-store-.*json'); allow()
