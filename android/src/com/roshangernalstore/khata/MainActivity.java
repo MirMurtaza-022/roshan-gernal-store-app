@@ -10,6 +10,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.ContactsContract.CommonDataKinds.Phone;
+import android.view.inputmethod.InputMethodManager;
 import android.webkit.*;
 import java.io.IOException;
 import java.io.InputStream;
@@ -105,7 +106,11 @@ public class MainActivity extends Activity {
         try (Cursor c = getContentResolver().query(uri, new String[]{Phone.DISPLAY_NAME, Phone.NUMBER}, null, null, null)) {
             if (c == null || !c.moveToFirst()) return;
             String name = c.getString(0), number = c.getString(1);
-            web.evaluateJavascript("appContact(" + JSONObject.quote(name == null ? "" : name) + "," + JSONObject.quote(number == null ? "" : number) + ")", null);
+            web.evaluateJavascript("appContact(" + JSONObject.quote(name == null ? "" : name) + "," + JSONObject.quote(number == null ? "" : number) + ")", r -> web.postDelayed(() -> {
+                // The amount field is ready now: open the keyboard.
+                web.requestFocus();
+                getSystemService(InputMethodManager.class).showSoftInput(web, 0);
+            }, 300));
         } catch (RuntimeException e) { android.util.Log.e("Khata", "contact", e); }
     }
 

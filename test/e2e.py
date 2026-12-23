@@ -29,7 +29,8 @@ def main():
 
     step('add a person from contacts')
     tap('^Add person$'); tap('^Choose from contacts'); time.sleep(2); shot('07-contacts'); tap('^Hamid'); find('^Hamid$'); time.sleep(1)
-    fields = [n.get('text') for n in nodes() if n.get('class') == 'android.widget.EditText']
+    assert 'mInputShown=true' in sh('dumpsys input_method'), 'keyboard is not open'
+    fields = [n.get('text') for n in edits()]
     assert fields[0] == 'Hamid' and fields[1].replace(' ', '') == '+923111234567', fields
     sh("input text '1000'"); time.sleep(1); shot('08-contact-form'); tap('^Save$'); find('^Hamid$'); find('Rs 1,000')
     sh('input keyevent BACK'); find('Rs 2,200'); shot('09-home')

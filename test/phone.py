@@ -37,14 +37,20 @@ def press(n):
     a, b, c, d = map(int, re.findall(r'-?\d+', n.get('bounds')))
     sh(f'input tap {(a + c) // 2} {(b + d) // 2}'); time.sleep(.8)
 def tap(pattern, timeout=40): press(find(pattern, timeout))
+def edits():
+    for _ in range(8):
+        found = [n for n in nodes() if n.get('class') == 'android.widget.EditText']
+        if found: return found
+        time.sleep(2)
+    raise AssertionError('no text field on screen')
 def field(i, text):
     # The page moves while the keyboard opens, so a tap can miss. Check the text and try again.
     for _ in range(5):
-        press([n for n in nodes() if n.get('class') == 'android.widget.EditText'][i]); time.sleep(1)
-        now = [n for n in nodes() if n.get('class') == 'android.widget.EditText']
+        press(edits()[i]); time.sleep(1)
+        now = edits()
         if now[i].get('focused') != 'true': continue
         sh(f"input text '{text}'"); time.sleep(.7)
-        got = [n for n in nodes() if n.get('class') == 'android.widget.EditText'][i].get('text')
+        got = edits()[i].get('text')
         assert got == text, f'field {i} has {got!r}, not {text!r}'
         return
     raise AssertionError(f'field {i} did not get focus')
@@ -59,10 +65,10 @@ def settle():
     print('phone load', load, flush=True)
 def next_field(text):
     sh('input keyevent ENTER'); time.sleep(1.2)
-    now = [n for n in nodes() if n.get('class') == 'android.widget.EditText' and n.get('focused') == 'true']
+    now = [n for n in edits() if n.get('focused') == 'true']
     assert now, 'Enter did not go to the next field'
     sh(f"input text '{text}'"); time.sleep(.7)
-    got = [n.get('text') for n in nodes() if n.get('class') == 'android.widget.EditText' and n.get('focused') == 'true']
+    got = [n.get('text') for n in edits() if n.get('focused') == 'true']
     assert got == [text], (got, text)
 def launch(): sh(f'am start -n {PKG}/.MainActivity')
 def allow():
@@ -76,7 +82,9 @@ def run(main):
         settle(); sh('cmd connectivity airplane-mode enable'); time.sleep(3)
         assert sh('settings get global airplane_mode_on').strip() == '1'
         main()
-        assert 'FATAL EXCEPTION' not in sh('logcat -d -s AndroidRuntime:E')
+        crashes = sh('logcat -d -b crash', False)
+        if crashes.strip(): print('CRASH LOG', crashes[-6000:])
+        assert PKG not in crashes, 'our app crashed'
         print('ALL PASSED')
     except BaseException:
         shot('failure'); print(sh('logcat -d -t 150 -s chromium:* AndroidRuntime:E Khata:*', False)); raise
