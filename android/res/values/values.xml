@@ -1,0 +1,5 @@
+<resources>
+  <string name="app_name">Roshan Gernal Store</string>
+  <color name="cover">#22306b</color>
+  <style name="App" parent="android:Theme.DeviceDefault.Light.NoActionBar"><item name="android:statusBarColor">@color/cover</item><item name="android:windowLightStatusBar">false</item></style>
+</resources>

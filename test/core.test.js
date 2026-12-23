@@ -1,0 +1,38 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as c from '../public/core.js';
+test('amounts', () => {
+  assert.equal(c.parseAmount('1,250.50'), 125050);
+  assert.equal(c.parseAmount('۵۰۰'), 50000);
+  for (const bad of ['', '0', '-5', 'abc', '1.234', '1e5']) assert.equal(c.parseAmount(bad), null, bad);
+  assert.equal(c.formatMoney(125050), 'Rs 1,250.50');
+  assert.equal(c.formatMoney(-50000), 'Rs 500');
+});
+test('balance ignores deleted entries', () => {
+  assert.equal(c.balanceOf([{ type: 'gave', amount: 500 }, { type: 'got', amount: 200 }, { type: 'gave', amount: 999, deleted: true }]), 300);
+});
+test('phones', () => {
+  for (const p of ['0300 1234567', '+92 300 1234567', '00923001234567', '923001234567', '3001234567']) assert.equal(c.normalizePhone(p), '923001234567', p);
+  assert.equal(c.normalizePhone('+1 415 555 0100'), '14155550100');
+  assert.equal(c.normalizePhone('123'), null);
+  assert.equal(c.normalizePhone(''), null);
+});
+test('reminder window', () => {
+  const w = (y, m, d) => c.reminderWindow(new Date(y, m - 1, d));
+  assert.deepEqual(w(2026, 12, 31), { due: true, since: '2026-12-31', next: '2026-12-31' });
+  assert.deepEqual(w(2027, 1, 3), { due: true, since: '2026-12-31', next: '2027-01-31' });
+  assert.equal(w(2026, 12, 23).due, false);
+  assert.equal(w(2028, 2, 28).due, false);
+  assert.equal(w(2028, 2, 29).due, true);
+});
+test('message and link', () => {
+  const m = c.buildMessage(c.templates.english, { name: '$& Ali', shop: 'A&B', amount: 'Rs 5' });
+  assert.match(m, /\$& Ali/);
+  assert.equal(new URL(c.whatsappLink('92300', m)).searchParams.get('text'), m);
+  assert.match(c.whatsappLink('92300', m, { mobile: true, online: false }), /^whatsapp:/);
+});
+test('backup check', () => {
+  assert.equal(c.validBackup({ app: 'roshan-gernal-store', people: [], entries: [] }), true);
+  assert.equal(c.validBackup({ app: 'roshan-gernal-store', people: [], entries: [{ id: 'x', amount: '5' }] }), false);
+  assert.equal(c.validBackup(null), false);
+});

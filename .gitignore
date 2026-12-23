@@ -1,0 +1,9 @@
+node_modules/
+android/build/
+*.apk
+*.idsig
+*.jks
+*.keystore
+*.pass
+.vercel/
+.env*

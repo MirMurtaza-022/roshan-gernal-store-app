@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Roshan Gernal Store</title>
+<meta name="description" content="A simple credit book for small shops. Works without internet.">
+<meta name="theme-color" content="#22306b">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header id="top"></header>
+<main id="view"><p class="empty">Opening your khata…</p></main>
+<nav id="tabs" aria-label="Main">
+  <a href="#/">People</a><a href="#/remind">Reminders</a><a href="#/settings">Settings</a>
+</nav>
+<dialog id="dialog"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<script type="module" src="app.js"></script>
+<script>
+// An old Android System WebView cannot run the app. Tell the user what to do.
+setTimeout(function () {
+  var e = document.querySelector('#view > .empty');
+  if (e && /^Opening/.test(e.textContent)) e.textContent = 'The app cannot open. Update "Android System WebView" and "Chrome" in the Play Store, then try again.';
+}, 8000);
+</script>
+</body>
+</html>

@@ -1,0 +1,132 @@
+package com.roshangernalstore.khata;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.webkit.*;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+
+/** Shows the screens in assets/ and gives them WhatsApp, backup files and notifications. */
+public class MainActivity extends Activity {
+    // Google reserves this host for files inside an app. It never goes to the internet.
+    private static final String HOST = "appassets.androidplatform.net";
+    private static final int SAVE = 1, OPEN = 2;
+    private WebView web;
+    private String pendingBackup;
+    private ValueCallback<Uri[]> fileCallback;
+
+    @Override protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        web = new WebView(this);
+        setContentView(web);
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
+        web.addJavascriptInterface(new Bridge(), "Android");
+        web.setWebViewClient(new WebViewClient() {
+            @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+                return asset(r.getUrl());
+            }
+            @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                return !HOST.equals(r.getUrl().getHost());
+            }
+        });
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
+                if (fileCallback != null) fileCallback.onReceiveValue(null);
+                fileCallback = cb;
+                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+                try { startActivityForResult(i, OPEN); }
+                catch (ActivityNotFoundException e) { fileCallback = null; return false; }
+                return true;
+            }
+        });
+        web.loadUrl("https://" + HOST + "/index.html" + (getIntent().getBooleanExtra("remind", false) ? "#/remind" : ""));
+        ReminderReceiver.schedule(this);
+    }
+
+    private WebResourceResponse asset(Uri u) {
+        String path = u.getPath() == null ? "" : u.getPath().substring(1);
+        String type = path.endsWith(".html") ? "text/html" : path.endsWith(".js") ? "text/javascript"
+                : path.endsWith(".css") ? "text/css" : path.endsWith(".svg") ? "image/svg+xml" : "application/octet-stream";
+        try {
+            if (!HOST.equals(u.getHost())) throw new IOException("outside app");
+            InputStream in = getAssets().open(path);
+            return new WebResourceResponse(type, "utf-8", in);
+        } catch (IOException e) {
+            return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", null, null);
+        }
+    }
+
+    @Override protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        if (i.getBooleanExtra("remind", false)) web.evaluateJavascript("location.hash='#/remind'", null);
+    }
+
+    @Override public void onBackPressed() {
+        web.evaluateJavascript("window.appBack ? appBack() : false", r -> { if (!"true".equals(r)) moveTaskToBack(true); });
+    }
+
+    @Override protected void onActivityResult(int code, int result, Intent data) {
+        Uri uri = result == RESULT_OK && data != null ? data.getData() : null;
+        if (code == OPEN && fileCallback != null) {
+            fileCallback.onReceiveValue(uri == null ? null : new Uri[]{uri});
+            fileCallback = null;
+        } else if (code == SAVE) {
+            String text = pendingBackup;
+            pendingBackup = null;
+            if (uri == null) return; // The user cancelled.
+            boolean ok = false;
+            if (text != null) try (OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
+                out.write(text.getBytes(StandardCharsets.UTF_8));
+                out.flush();
+                ok = true;
+            } catch (IOException | RuntimeException e) { android.util.Log.e("Khata", "backup", e); }
+            web.evaluateJavascript("appSaved(" + ok + ")", null);
+        }
+    }
+
+    @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
+
+    private boolean open(String url) {
+        try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); return true; }
+        catch (ActivityNotFoundException e) { return false; }
+    }
+
+    private class Bridge {
+        /** Opens the WhatsApp app, also without internet. Uses the browser if the app is missing. */
+        @JavascriptInterface public boolean openWhatsApp(String phone, String text) {
+            String t = Uri.encode(text);
+            return open("whatsapp://send?phone=" + phone + "&text=" + t) || open("https://wa.me/" + phone + "?text=" + t);
+        }
+        @JavascriptInterface public void saveBackup(String name, String text) {
+            runOnUiThread(() -> {
+                pendingBackup = text;
+                try {
+                    startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                            .setType("application/json").putExtra(Intent.EXTRA_TITLE, name), SAVE);
+                } catch (ActivityNotFoundException e) { web.evaluateJavascript("appSaved(false)", null); }
+            });
+        }
+        /** The month-end notification uses this number. */
+        @JavascriptInterface public void setOwing(int count) {
+            ReminderReceiver.prefs(MainActivity.this).edit().putInt("owing", count).apply();
+            if (count > 0 && Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+                runOnUiThread(() -> {
+                    if (ReminderReceiver.prefs(MainActivity.this).getBoolean("asked", false)) return;
+                    ReminderReceiver.prefs(MainActivity.this).edit().putBoolean("asked", true).apply();
+                    requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 3);
+                });
+        }
+    }
+}

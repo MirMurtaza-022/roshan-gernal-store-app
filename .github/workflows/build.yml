@@ -1,0 +1,48 @@
+name: Build and test app
+on: { push: { branches: [main] }, workflow_dispatch: {} }
+permissions: { contents: read }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm test
+      - name: Build and sign
+        env: { KEYSTORE_B64: '${{ secrets.KEYSTORE_B64 }}', KEY_PASS: '${{ secrets.KEYSTORE_PASS }}' }
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64" KEYSTORE="$RUNNER_TEMP/release.keystore" KEYSTORE_PASS_FILE="$RUNNER_TEMP/key.pass"
+          ls "$ANDROID_HOME/build-tools" "$ANDROID_HOME/platforms"
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$KEYSTORE"; printf '%s\n' "$KEY_PASS" > "$KEYSTORE_PASS_FILE"
+          bash android/build.sh
+          rm "$KEYSTORE" "$KEYSTORE_PASS_FILE"
+      - name: Build the WhatsApp stand-in for tests
+        run: |
+          export J="$JAVA_HOME_17_X64/bin" BT="$ANDROID_HOME/build-tools/35.0.0" JAR="$ANDROID_HOME/platforms/android-35/android.jar"
+          cd test/whatsapp-stub && mkdir out
+          "$BT/aapt2" link -I "$JAR" --manifest AndroidManifest.xml --min-sdk-version 26 --target-sdk-version 34 -o out/s.apk
+          "$J/javac" --release 11 -cp "$JAR" -d out src/Stub.java
+          "$BT/d8" --min-api 26 --lib "$JAR" --output out $(find out -name '*.class')
+          "$J/jar" uf out/s.apk -C out classes.dex
+          "$BT/zipalign" -f 4 out/s.apk out/a.apk
+          "$J/keytool" -genkeypair -keystore out/t.jks -storepass testtest -alias t -keyalg RSA -dname CN=test
+          "$BT/apksigner" sign --ks out/t.jks --ks-pass pass:testtest --out ../../download/stub.apk out/a.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: apk, path: download/*.apk, if-no-files-found: error }
+  phone-test:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy: { fail-fast: false, matrix: { api: [33, 35] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: apk }
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with: { api-level: '${{ matrix.api }}', arch: x86_64, target: google_apis, profile: pixel_6, disable-animations: true, script: python3 test/e2e.py }
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: 'screens-${{ matrix.api }}', path: e2e-out }
