@@ -56,9 +56,8 @@ def field(i, text):
         press(edits()[i]); time.sleep(1)
         now = edits()
         if now[i].get('focused') != 'true': continue
-        sh(f"input text '{text}'"); time.sleep(.7)
-        got = edits()[i].get('text')
-        assert got == text, f'field {i} has {got!r}, not {text!r}'
+        sh(f"input text '{text}'")
+        wait_text(lambda: edits()[i].get('text'), text)
         return
     raise AssertionError(f'field {i} did not get focus')
 def settle():
@@ -74,13 +73,25 @@ def next_field(text):
     sh('input keyevent ENTER'); time.sleep(1.2)
     now = [n for n in edits() if n.get('focused') == 'true']
     assert now, 'Enter did not go to the next field'
-    sh(f"input text '{text}'"); time.sleep(.7)
-    got = [n.get('text') for n in edits() if n.get('focused') == 'true']
-    assert got == [text], (got, text)
+    sh(f"input text '{text}'")
+    wait_text(lambda: next((n.get('text') for n in edits() if n.get('focused') == 'true'), None), text)
 def launch(): sh(f'am start -n {PKG}/.MainActivity')
 def allow():
-    try: tap(r'^Allow$', 12)
-    except AssertionError: print('  no permission question')
+    # The notification question can ignore an early tap. Tap until it is gone.
+    try: find(r'^Allow$', 25)
+    except AssertionError: return print('  no permission question')
+    for _ in range(6):
+        n = next((n for n in nodes() if label(n) == 'Allow'), None)
+        if n is None: return
+        time.sleep(1); press(n); time.sleep(2)
+    raise AssertionError('the notification question did not close')
+def wait_text(read, text):
+    # A slow virtual phone shows typed characters late.
+    for _ in range(10):
+        got = read()
+        if got == text: return
+        time.sleep(1)
+    raise AssertionError(f'the field has {got!r}, not {text!r}')
 def step(name): print('STEP', name, flush=True)
 
 def adb(*args): subprocess.run(['adb', *args], check=True)
