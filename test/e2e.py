@@ -40,18 +40,28 @@ def field(i, text):
         assert got == text, f'field {i} has {got!r}, not {text!r}'
         return
     raise AssertionError(f'field {i} did not get focus')
-def launch(): sh(f'am start -W -n {PKG}/.MainActivity')
+def settle():
+    # A new virtual phone is very busy at first, and Android then closes programs. Wait until it is calm.
+    end = time.time() + 240
+    while time.time() < end:
+        load = float(sh('cat /proc/loadavg').split()[0])
+        if load < 4: break
+        time.sleep(5)
+    print('phone load', load, flush=True)
+def launch(): sh(f'am start -n {PKG}/.MainActivity')
 def allow():
     try: tap(r'^Allow$', 12)
     except AssertionError: print('  no permission question')
 def step(name): print('STEP', name, flush=True)
 
 def main():
+    settle()
     step('install, internet off')
     subprocess.run(['adb', 'install', '-r', 'roshan-gernal-store.apk'], check=True)
     subprocess.run(['adb', 'install', '-r', 'stub.apk'], check=True)
     sh('cmd connectivity airplane-mode enable'); time.sleep(3)
-    launch(); find('Your khata is empty'); find('Offline, still saving'); shot('1-empty')
+    assert sh('settings get global airplane_mode_on').strip() == '1'
+    launch(); find('Your khata is empty'); find('Saved on this phone'); shot('1-empty')
 
     step('add a person who owes 1,000')
     tap('^Add person$'); time.sleep(1)

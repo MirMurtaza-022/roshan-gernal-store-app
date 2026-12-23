@@ -47,7 +47,7 @@ async function run(fn) {
   try { await fn(); } catch (err) { console.error(err); say('Not saved. Please try again.'); }
 }
 
-const net = () => `<span class="net">${navigator.onLine ? 'Online' : 'Offline, still saving'}</span>`;
+const net = () => `<span class="net">Saved on this phone</span>`;
 
 function balanceLabel(b) {
   if (b > 0) return `<span class="amt gave">${esc(money(b))}<small>must pay you</small></span>`;
@@ -244,9 +244,6 @@ document.addEventListener('submit', ev => {
   });
 });
 addEventListener('hashchange', () => { if (dialog.open) dialog.close(); render(); scrollTo(0, 0); });
-const showNet = () => { const n = $('.net'); if (n) n.outerHTML = net(); };
-addEventListener('online', showNet);
-addEventListener('offline', showNet);
 // Refresh when the app comes back: the date can be different now. Keep typed text on Settings.
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !location.hash.startsWith('#/settings')) render(); });
 onOtherTab(() => run(async () => { await reload(); if (!location.hash.startsWith('#/settings')) render(); }));
