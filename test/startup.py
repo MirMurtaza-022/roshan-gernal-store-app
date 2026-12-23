@@ -15,7 +15,10 @@ sh('cmd connectivity airplane-mode enable')
 bad = {'cold': 0, 'erase': 0}
 for kind, before in [('cold', f'am force-stop {PKG}'), ('erase', f'pm clear {PKG}')]:
     for i in range(15):
-        sh(before); sh('logcat -c'); t = time.time()
+        sh(before)
+        # Android removes the old window a moment after an erase and closes the app with it.
+        if kind == 'erase': time.sleep(3)
+        sh('logcat -c'); t = time.time()
         sh(f'am start -n {PKG}/.MainActivity')
         ok = any(ready() or time.sleep(1) for _ in range(12))
         print(kind, i, 'ok' if ok else 'STUCK', f'{time.time() - t:.1f}s', flush=True)
@@ -24,7 +27,7 @@ for kind, before in [('cold', f'am force-stop {PKG}'), ('erase', f'pm clear {PKG
             pid = sh(f'pidof {PKG}').strip(); print('pid', pid or 'NONE: process is dead')
             if pid: print(sh(f'debuggerd -j {pid} | head -60'))
             print(sh(f'logcat -d -b main,system,events,crash | grep -iE "{PKG}|webview|am_proc|am_kill|anr" | tail -50'))
-            sh('input keyevent HOME'); sh(before)
+            sh('input keyevent HOME'); sh(before); time.sleep(3)
             print('second start:', 'ok' if (sh(f'am start -n {PKG}/.MainActivity'), time.sleep(4), ready())[2] else 'STUCK')
 print('RESULT', bad)
 sys.exit(1 if any(bad.values()) else 0)

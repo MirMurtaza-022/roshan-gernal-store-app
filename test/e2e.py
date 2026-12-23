@@ -53,7 +53,7 @@ def main():
     tap('^Settings$'); find('^Shop name'); sh('input swipe 500 1500 500 300'); time.sleep(1); tap('^Save backup$'); time.sleep(2); tap('(?i)^save$'); time.sleep(3)
     files = sh('find /sdcard/ -name "roshan-gernal-store-*.json" 2>/dev/null', False).split()
     assert files, 'backup file is missing'
-    sh(f'pm clear {PKG}'); launch(); find('Your khata is empty')
+    sh(f'pm clear {PKG}'); time.sleep(4); launch(); find('Your khata is empty')
     tap('^Settings$'); find('^Shop name'); sh('input swipe 500 1500 500 300'); time.sleep(1); tap('^Restore backup$'); time.sleep(2); tap(r'^roshan-gernal-store-.*json'); allow()
     tap('^People$'); find('Rs 2,200'); find('Rs 1,200')
 
