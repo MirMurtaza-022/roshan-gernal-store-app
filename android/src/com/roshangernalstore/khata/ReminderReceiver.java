@@ -38,13 +38,14 @@ public class ReminderReceiver extends BroadcastReceiver {
     private static void show(Context c) {
         int n = prefs(c).getInt("owing", 0);
         if (n == 0) return;
+        String text = prefs(c).getString("text", "People who must still pay you: " + n + ". Tap to send WhatsApp messages.");
         NotificationManager m = c.getSystemService(NotificationManager.class);
         m.createNotificationChannel(new NotificationChannel("month", "Month-end reminders", NotificationManager.IMPORTANCE_HIGH));
         PendingIntent open = PendingIntent.getActivity(c, 1, new Intent(c, MainActivity.class).putExtra("remind", true)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        m.notify(1, new Notification.Builder(c, "month").setSmallIcon(R.drawable.notify).setColor(0xff22306b)
-                .setContentTitle("Month end: send reminders")
-                .setContentText(n + (n == 1 ? " person must" : " people must") + " still pay you. Tap to send WhatsApp messages.")
+        m.notify(1, new Notification.Builder(c, "month").setSmallIcon(R.drawable.notify).setColor(0xff0b5d4e)
+                .setContentTitle(prefs(c).getString("title", "Month end: send reminders"))
+                .setContentText(text).setStyle(new Notification.BigTextStyle().bigText(text))
                 .setContentIntent(open).setAutoCancel(true).build());
     }
 }

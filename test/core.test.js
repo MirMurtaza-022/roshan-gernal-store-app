@@ -36,3 +36,14 @@ test('backup check', () => {
   assert.equal(c.validBackup({ app: 'roshan-gernal-store', people: [], entries: [{ id: 'x', amount: '5' }] }), false);
   assert.equal(c.validBackup(null), false);
 });
+test('every text exists in all languages with the same values', async () => {
+  const { allWords } = await import('../public/i18n.js');
+  const { readFile } = await import('node:fs/promises');
+  const slots = s => (s.match(/\{\w+\}/g) ?? []).sort().join();
+  for (const [k, row] of Object.entries(allWords)) {
+    assert.equal(row.length, 3, k);
+    for (const s of row) { assert.ok(s, k); assert.equal(slots(s), slots(row[0]), k); }
+  }
+  const code = await readFile(new URL('../public/app.js', import.meta.url), 'utf8');
+  for (const [, k] of code.matchAll(/\b(?:t|w)\('(\w+)'/g)) assert.ok(allWords[k], k);
+});

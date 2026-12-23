@@ -3,7 +3,7 @@
 # Needs JAVA_HOME, ANDROID_HOME, KEYSTORE (file) and KEYSTORE_PASS_FILE (file with the password).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-VERSION_CODE=1 VERSION_NAME=1.0
+VERSION_CODE=2 VERSION_NAME=2.0
 BT="$ANDROID_HOME/build-tools/35.0.0" JAR="$ANDROID_HOME/platforms/android-35/android.jar" J="$JAVA_HOME/bin"
 O=android/build; rm -rf $O; mkdir -p $O/gen $O/classes download
 "$BT/aapt2" compile --dir android/res -o $O/res.zip

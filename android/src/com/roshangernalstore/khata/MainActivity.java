@@ -5,20 +5,23 @@ import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.ContactsContract.CommonDataKinds.Phone;
 import android.webkit.*;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import org.json.JSONObject;
 
 /** Shows the screens in assets/ and gives them WhatsApp, backup files and notifications. */
 public class MainActivity extends Activity {
     // Google reserves this host for files inside an app. It never goes to the internet.
     private static final String HOST = "appassets.androidplatform.net";
-    private static final int SAVE = 1, OPEN = 2;
+    private static final int SAVE = 1, OPEN = 2, CONTACT = 4;
     private WebView web;
     private String pendingBackup;
     private ValueCallback<Uri[]> fileCallback;
@@ -79,6 +82,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int code, int result, Intent data) {
         Uri uri = result == RESULT_OK && data != null ? data.getData() : null;
+        if (code == CONTACT && uri != null) readContact(uri);
         if (code == OPEN && fileCallback != null) {
             fileCallback.onReceiveValue(uri == null ? null : new Uri[]{uri});
             fileCallback = null;
@@ -96,6 +100,15 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** Android lets the app read only the one number that the user selected. */
+    private void readContact(Uri uri) {
+        try (Cursor c = getContentResolver().query(uri, new String[]{Phone.DISPLAY_NAME, Phone.NUMBER}, null, null, null)) {
+            if (c == null || !c.moveToFirst()) return;
+            String name = c.getString(0), number = c.getString(1);
+            web.evaluateJavascript("appContact(" + JSONObject.quote(name == null ? "" : name) + "," + JSONObject.quote(number == null ? "" : number) + ")", null);
+        } catch (RuntimeException e) { android.util.Log.e("Khata", "contact", e); }
+    }
+
     @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
 
     private boolean open(String url) {
@@ -109,6 +122,12 @@ public class MainActivity extends Activity {
             String t = Uri.encode(text);
             return open("whatsapp://send?phone=" + phone + "&text=" + t) || open("https://wa.me/" + phone + "?text=" + t);
         }
+        @JavascriptInterface public void pickContact() {
+            runOnUiThread(() -> {
+                try { startActivityForResult(new Intent(Intent.ACTION_PICK, Phone.CONTENT_URI), CONTACT); }
+                catch (ActivityNotFoundException e) { android.util.Log.e("Khata", "no contacts app", e); }
+            });
+        }
         @JavascriptInterface public void saveBackup(String name, String text) {
             runOnUiThread(() -> {
                 pendingBackup = text;
@@ -118,9 +137,9 @@ public class MainActivity extends Activity {
                 } catch (ActivityNotFoundException e) { web.evaluateJavascript("appSaved(false)", null); }
             });
         }
-        /** The month-end notification uses this number. */
-        @JavascriptInterface public void setOwing(int count) {
-            ReminderReceiver.prefs(MainActivity.this).edit().putInt("owing", count).apply();
+        /** The month-end notification uses this number and text. */
+        @JavascriptInterface public void setReminder(int count, String title, String text) {
+            ReminderReceiver.prefs(MainActivity.this).edit().putInt("owing", count).putString("title", title).putString("text", text).apply();
             if (count > 0 && Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
                 runOnUiThread(() -> {
                     if (ReminderReceiver.prefs(MainActivity.this).getBoolean("asked", false)) return;

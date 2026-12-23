@@ -1,0 +1,66 @@
+"""Shared helpers: control the app on an Android emulator through adb."""
+import os, re, subprocess, sys, time
+import xml.etree.ElementTree as ET
+PKG = 'com.roshangernalstore.khata'
+OUT = 'e2e-out'; os.makedirs(OUT, exist_ok=True)
+
+def sh(cmd, check=True):
+    r = subprocess.run(['adb', 'shell', cmd], capture_output=True, text=True, timeout=90)
+    if check and r.returncode: raise RuntimeError(f'{cmd}: {r.stdout}{r.stderr}')
+    return r.stdout
+def shot(name):
+    with open(f'{OUT}/{name}.png', 'wb') as f: subprocess.run(['adb', 'exec-out', 'screencap', '-p'], stdout=f, timeout=60)
+def nodes():
+    sh('uiautomator dump /sdcard/ui.xml', False)
+    xml = sh('cat /sdcard/ui.xml', False)
+    open(f'{OUT}/last.xml', 'w').write(xml)
+    try: found = list(ET.fromstring(xml).iter('node'))
+    except ET.ParseError: return []
+    return found
+def label(n): return n.get('text') or n.get('content-desc') or ''
+def find(pattern, timeout=40):
+    end = time.time() + timeout
+    while True:
+        for n in nodes():
+            if re.search(pattern, label(n)): return n
+        if time.time() > end: raise AssertionError(f'not on screen: {pattern}')
+        time.sleep(.5)
+def press(n):
+    a, b, c, d = map(int, re.findall(r'-?\d+', n.get('bounds')))
+    sh(f'input tap {(a + c) // 2} {(b + d) // 2}'); time.sleep(.8)
+def tap(pattern, timeout=40): press(find(pattern, timeout))
+def field(i, text):
+    # The page moves while the keyboard opens, so a tap can miss. Check the text and try again.
+    for _ in range(5):
+        press([n for n in nodes() if n.get('class') == 'android.widget.EditText'][i]); time.sleep(1)
+        now = [n for n in nodes() if n.get('class') == 'android.widget.EditText']
+        if now[i].get('focused') != 'true': continue
+        sh(f"input text '{text}'"); time.sleep(.7)
+        got = [n for n in nodes() if n.get('class') == 'android.widget.EditText'][i].get('text')
+        assert got == text, f'field {i} has {got!r}, not {text!r}'
+        return
+    raise AssertionError(f'field {i} did not get focus')
+def settle():
+    # A new virtual phone is very busy at first, and Android then closes programs. Wait until it is calm.
+    end = time.time() + 240
+    while time.time() < end:
+        load = float(sh('cat /proc/loadavg').split()[0])
+        if load < 4: break
+        time.sleep(5)
+    print('phone load', load, flush=True)
+def launch(): sh(f'am start -n {PKG}/.MainActivity')
+def allow():
+    try: tap(r'^Allow$', 12)
+    except AssertionError: print('  no permission question')
+def step(name): print('STEP', name, flush=True)
+
+def adb(*args): subprocess.run(['adb', *args], check=True)
+def run(main):
+    try:
+        settle(); sh('cmd connectivity airplane-mode enable'); time.sleep(3)
+        assert sh('settings get global airplane_mode_on').strip() == '1'
+        main()
+        assert 'FATAL EXCEPTION' not in sh('logcat -d -s AndroidRuntime:E')
+        print('ALL PASSED')
+    except BaseException:
+        shot('failure'); print(sh('logcat -d -t 150 -s chromium:* AndroidRuntime:E Khata:*', False)); raise
