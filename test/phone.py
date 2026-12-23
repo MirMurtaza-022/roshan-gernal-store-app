@@ -16,6 +16,14 @@ def nodes():
     open(f'{OUT}/last.xml', 'w').write(xml)
     try: found = list(ET.fromstring(xml).iter('node'))
     except ET.ParseError: return []
+    busy = next((label(n) for n in found if "isn't responding" in label(n)), None)
+    if busy:
+        # The virtual phone is too slow. This is a failure only if it is our app.
+        assert 'Roshan' not in busy, busy
+        print('  virtual phone:', busy, flush=True)
+        for n in found:
+            if label(n) == 'Wait': press(n)
+        return []
     return found
 def label(n): return n.get('text') or n.get('content-desc') or ''
 def find(pattern, timeout=40):
@@ -42,12 +50,20 @@ def field(i, text):
     raise AssertionError(f'field {i} did not get focus')
 def settle():
     # A new virtual phone is very busy at first, and Android then closes programs. Wait until it is calm.
-    end = time.time() + 240
+    end, calm = time.time() + 300, 0
     while time.time() < end:
         load = float(sh('cat /proc/loadavg').split()[0])
-        if load < 4: break
-        time.sleep(5)
+        calm = calm + 1 if load < 3 else 0
+        if calm == 2: break
+        time.sleep(8)
     print('phone load', load, flush=True)
+def next_field(text):
+    sh('input keyevent ENTER'); time.sleep(1.2)
+    now = [n for n in nodes() if n.get('class') == 'android.widget.EditText' and n.get('focused') == 'true']
+    assert now, 'Enter did not go to the next field'
+    sh(f"input text '{text}'"); time.sleep(.7)
+    got = [n.get('text') for n in nodes() if n.get('class') == 'android.widget.EditText' and n.get('focused') == 'true']
+    assert got == [text], (got, text)
 def launch(): sh(f'am start -n {PKG}/.MainActivity')
 def allow():
     try: tap(r'^Allow$', 12)

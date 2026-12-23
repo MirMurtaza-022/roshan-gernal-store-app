@@ -1,19 +1,12 @@
 """Starts the app many times: normal cold starts, and starts directly after its data is erased."""
 import subprocess, sys, time
+from phone import settle, nodes, label
 PKG = 'com.roshangernalstore.khata'
 def sh(cmd, t=30):
     try: return subprocess.run(['adb', 'shell', cmd], capture_output=True, text=True, timeout=t).stdout
     except subprocess.TimeoutExpired: return 'TIMEOUT'
 def ready():
-    sh('uiautomator dump /sdcard/ui.xml'); return 'Your khata is empty' in sh('cat /sdcard/ui.xml')
-def settle():
-    # A new virtual phone is very busy at first, and Android then closes programs. Wait until it is calm.
-    end = time.time() + 240
-    while time.time() < end:
-        load = float(sh('cat /proc/loadavg').split()[0])
-        if load < 4: break
-        time.sleep(5)
-    print('phone load', load, flush=True)
+    return any('Your khata is empty' in label(n) for n in nodes())
 settle()
 subprocess.run(['adb', 'install', '-r', 'roshan-gernal-store.apk'], check=True)
 subprocess.run(['adb', 'root'], check=True); time.sleep(4); subprocess.run(['adb', 'wait-for-device'], check=True)

@@ -32,7 +32,7 @@ jobs:
   phone-test:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     strategy: { fail-fast: false, matrix: { api: [33, 34, 35], test: [e2e, startup, upgrade] } }
     steps:
       - uses: actions/checkout@v4

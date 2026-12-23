@@ -67,7 +67,7 @@ const I = {
   addUser: 'M10 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M3 20c0-4 3-6 7-6 1.500 0 2.800.3 4 .9M18 14v6M15 17h6', book: 'M6 3h12v18H6zM3 8h3M3 12h3M3 16h3M12 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4M9 17c0-2 1-3 3-3s3 1 3 3',
   go: 'M9 6l6 6-6 6', bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4', chat: 'M4 20l1.500-4A8 8 0 1 1 9 19z',
 };
-const hue = s => [...s].reduce((h, ch) => (h * 31 + ch.codePointAt(0)) % 6, 7);
+const hue = s => [...s].reduce((h, ch) => (h * 31 + ch.codePointAt(0)) % 6, 0);
 const initials = name => { const p = name.trim().split(/\s+/).filter(Boolean); return p.length ? [...p[0]][0] + (p.length > 1 && /^[\x00-\x7f]+$/.test(name) ? [...p.at(-1)][0] : '') : '?'; };
 const avatar = (name, big = '') => `<span class="av h${hue(name.trim())} ${big}" aria-hidden="true">${esc(initials(name).toUpperCase())}</span>`;
 const lastOf = id => entriesOf(id).reduce((a, e) => !a || e.date > a.date || (e.date === a.date && e.createdAt > a.createdAt) ? e : a, null);
@@ -156,6 +156,13 @@ function openForm(title, html, onSave) {
       if (error) form.querySelector('.error').textContent = error; else dialog.close();
     } catch (err) { console.error(err); form.querySelector('.error').textContent = t('notSaved'); }
     busy = false;
+  };
+  // Enter goes to the next field, so that it cannot save before the amount is written.
+  const inputs = [...form.querySelectorAll('.fields input')];
+  inputs.forEach((el, i) => { el.enterKeyHint = i < inputs.length - 1 ? 'next' : 'done'; });
+  form.onkeydown = ev => {
+    const next = inputs[inputs.indexOf(ev.target) + 1];
+    if (ev.key === 'Enter' && next) { ev.preventDefault(); next.focus(); }
   };
   if (!dialog.open) dialog.showModal();
   dialog.scrollTop = 0;

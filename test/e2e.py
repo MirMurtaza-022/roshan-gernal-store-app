@@ -15,7 +15,7 @@ def main():
 
     step('write a person who took 1,000')
     tap('^Add person$'); time.sleep(1); shot('02-form')
-    field(0, 'Ali'); field(1, '03001234567'); field(2, '1000'); shot('03-form-keyboard')
+    field(0, 'Ali'); next_field('03001234567'); next_field('1000'); shot('03-form-keyboard')
     tap('^Save$'); allow(); find('Rs 1,000')
 
     step('get 300')
@@ -31,7 +31,7 @@ def main():
     tap('^Add person$'); tap('^Choose from contacts'); time.sleep(2); shot('07-contacts'); tap('^Hamid'); find('^Hamid$'); time.sleep(1)
     fields = [n.get('text') for n in nodes() if n.get('class') == 'android.widget.EditText']
     assert fields[0] == 'Hamid' and fields[1].replace(' ', '') == '+923111234567', fields
-    field(2, '1000'); shot('08-contact-form'); tap('^Save$'); find('^Hamid$'); find('Rs 1,000')
+    sh("input text '1000'"); time.sleep(1); shot('08-contact-form'); tap('^Save$'); find('^Hamid$'); find('Rs 1,000')
     sh('input keyevent BACK'); find('Rs 2,200'); shot('09-home')
 
     step('a contact who is already here opens the new amount directly')

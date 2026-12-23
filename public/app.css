@@ -60,3 +60,5 @@ form.gave .formtop{background:#b3261e}form.got .formtop{background:#146c43}form.
 main>.chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}main>.chips .chip{flex:none;padding-inline:13px;font-size:.92rem}
 .moneybox{gap:8px}.amount-input{width:6ch;min-width:2ch;flex:none}@supports(field-sizing:content){.amount-input{width:auto;field-sizing:content}}
 dialog form.gave,dialog form.got{color:var(--ink)}
+@media(max-height:560px){.formend{position:static}#face{display:none}}
+.fields input{scroll-margin-block:90px}
