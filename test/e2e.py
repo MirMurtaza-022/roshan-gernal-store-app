@@ -30,8 +30,16 @@ def press(n):
     sh(f'input tap {(a + c) // 2} {(b + d) // 2}'); time.sleep(.8)
 def tap(pattern, timeout=40): press(find(pattern, timeout))
 def field(i, text):
-    fields = [n for n in nodes() if n.get('class') == 'android.widget.EditText']
-    press(fields[i]); sh(f"input text '{text}'"); time.sleep(.5)
+    # The page moves while the keyboard opens, so a tap can miss. Check the text and try again.
+    for _ in range(5):
+        press([n for n in nodes() if n.get('class') == 'android.widget.EditText'][i]); time.sleep(1)
+        now = [n for n in nodes() if n.get('class') == 'android.widget.EditText']
+        if now[i].get('focused') != 'true': continue
+        sh(f"input text '{text}'"); time.sleep(.7)
+        got = [n for n in nodes() if n.get('class') == 'android.widget.EditText'][i].get('text')
+        assert got == text, f'field {i} has {got!r}, not {text!r}'
+        return
+    raise AssertionError(f'field {i} did not get focus')
 def launch(): sh(f'am start -W -n {PKG}/.MainActivity')
 def allow():
     try: tap(r'^Allow$', 12)
