@@ -9,7 +9,11 @@ def ready():
     return any('Your khata is empty' in label(n) for n in nodes())
 settle()
 subprocess.run(['adb', 'install', '-r', 'roshan-gernal-store.apk'], check=True)
-subprocess.run(['adb', 'root'], check=True); time.sleep(4); subprocess.run(['adb', 'wait-for-device'], check=True)
+for attempt in range(5):
+    if subprocess.run(['adb', 'root']).returncode == 0: break
+    time.sleep(5); subprocess.run(['adb', 'wait-for-device'], check=True)
+else: sys.exit('no root connection to the virtual phone')
+time.sleep(4); subprocess.run(['adb', 'wait-for-device'], check=True)
 settle()
 sh('cmd connectivity airplane-mode enable')
 bad = {'cold': 0, 'erase': 0}

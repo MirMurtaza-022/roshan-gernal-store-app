@@ -62,6 +62,9 @@ def field(i, text):
     raise AssertionError(f'field {i} did not get focus')
 def settle():
     # A new virtual phone is very busy at first, and Android then closes programs. Wait until it is calm.
+    # Messages about other slow programs cover our app and take the typed letters: hide them.
+    # run() and startup.py check our own app for crashes and stops.
+    sh('settings put global hide_error_dialogs 1')
     end, calm = time.time() + 300, 0
     while time.time() < end:
         load = float(sh('cat /proc/loadavg').split()[0])
@@ -108,10 +111,13 @@ def run(main):
     try:
         settle(); sh('cmd connectivity airplane-mode enable'); time.sleep(3)
         assert sh('settings get global airplane_mode_on').strip() == '1'
+        sh('logcat -G 8M', False)
         main()
         crashes = sh('logcat -d -b crash', False)
         if crashes.strip(): print('CRASH LOG', crashes[-6000:])
         assert PKG not in crashes, 'our app crashed'
+        stops = [x for x in sh('logcat -d -b events', False).splitlines() if 'am_anr' in x and PKG in x]
+        assert not stops, f'our app stopped responding: {stops}'
         print('ALL PASSED')
     except BaseException:
         shot('failure'); print(sh('logcat -d -t 150 -s chromium:* AndroidRuntime:E Khata:*', False)); raise
