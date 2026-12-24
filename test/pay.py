@@ -5,6 +5,18 @@ DETAILS = '#n=03451112223&h=Mir&s=Roshan+Gernal+Store&l=r&a=1200'
 def open_page(kind):
     sh(f"am start -a android.intent.action.VIEW -d 'http://localhost:4173/{kind}{DETAILS}' com.android.chrome")
 
+def see(pattern, timeout=90):
+    # Chrome can show its own questions on top of the page. Answer them as a customer does.
+    end = time.time() + timeout
+    while True:
+        found = nodes()
+        for n in found:
+            if re.search(pattern, label(n)): return n
+        for n in found:
+            if re.search('^(No thanks|No, thanks|Got it|Use without an account)$', label(n)): press(n); break
+        assert time.time() < end, f'not on screen: {pattern}'
+        time.sleep(.5)
+
 def main():
     server = subprocess.Popen(['node', 'server.js'])
     try:
@@ -16,21 +28,21 @@ def main():
         sh('am set-debug-app --persistent com.android.chrome')
 
         step('the page shows the amount, number and name')
-        open_page('nayapay'); find('Rs 1,200', 90); find('03451112223'); find('^Mir$'); shot('pay-page')
+        open_page('nayapay'); see('Rs 1,200'); see('03451112223'); see('^Mir$'); shot('pay-page')
 
         step('one tap copies the number and opens the app')
-        sh('logcat -c'); tap('^Number copy karein aur NayaPay'); time.sleep(5); shot('pay-app')
+        sh('logcat -c'); press(see('^Number copy karein aur NayaPay')); time.sleep(5); shot('pay-app')
         log = sh('logcat -d -s PayStub:I'); print(log)
         assert 'https://www.nayapay.com/inapp/home|03451112223' in log
 
         step('without the app, the store page opens')
-        open_page('jazzcash'); tap('^Number copy karein aur JazzCash', 60); time.sleep(8); shot('pay-store')
+        open_page('jazzcash'); press(see('^Number copy karein aur JazzCash')); time.sleep(8); shot('pay-store')
         screen = ' '.join(label(n) for n in nodes()) + sh('dumpsys activity activities | grep -iE "ResumedActivity|dat=" | head', False)
         print(screen[:1500])
         assert 'play.google.com' in screen or 'com.android.vending' in screen
 
         step('a damaged link gives clear help')
-        sh("am start -a android.intent.action.VIEW -d 'http://localhost:4173/jazzcash#n=0345' com.android.chrome"); find('^This link is not complete', 60)
+        sh("am start -a android.intent.action.VIEW -d 'http://localhost:4173/jazzcash#n=0345' com.android.chrome"); see('^This link is not complete')
         print('ALL PASSED')
     except BaseException:
         shot('failure'); print(sh('logcat -d -t 150 -s chromium:* ActivityTaskManager:I', False)); raise
