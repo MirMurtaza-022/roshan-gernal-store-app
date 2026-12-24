@@ -1,5 +1,5 @@
 <resources>
-  <string name="app_name">Roshan Gernal Store</string>
+  <string name="app_name">Khanta</string>
   <color name="cover">#0b5d4e</color>
   <style name="App" parent="android:Theme.DeviceDefault.Light.NoActionBar"><item name="android:statusBarColor">@color/cover</item><item name="android:windowLightStatusBar">false</item></style>
 </resources>

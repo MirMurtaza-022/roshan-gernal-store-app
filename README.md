@@ -1,4 +1,6 @@
-# Roshan Gernal Store app
+# Khanta
+
+The app was named Roshan Gernal Store before version 2.6. The package name, the file address and the backup mark keep the old name, so that updates and old backups work.
 
 Android credit book. Records stay on the phone and the app works without internet.
 

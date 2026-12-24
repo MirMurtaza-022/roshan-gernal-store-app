@@ -1,4 +1,8 @@
 { "releases": [
+  { "code": 8, "version": "2.6", "new": {
+    "english": ["You can edit the WhatsApp reminder message. Open Reminders and tap Edit message.", "The app has a new name: Khanta."],
+    "urdu": ["آپ واٹس ایپ یاد دہانی کا پیغام بدل سکتے ہیں۔ یاد دہانی کھولیں اور پیغام بدلیں دبائیں۔", "ایپ کا نیا نام Khanta ہے۔"],
+    "roman": ["Aap WhatsApp yaad dehani ka paigham badal sakte hain. Yaad dehani kholein aur Paigham badlein dabayein.", "App ka naya naam Khanta hai."] } },
   { "code": 7, "version": "2.5", "new": {
     "english": ["Select many people at the same time: press and hold a name, or tap Select.", "Send reminders to them, mark them as paid in full, or delete them."],
     "urdu": ["ایک ساتھ کئی لوگ منتخب کریں: نام کو دبا کر رکھیں، یا منتخب کریں دبائیں۔", "ان کو یاد دہانی بھیجیں، پوری رقم ملی لکھیں، یا حذف کریں۔"],

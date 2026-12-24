@@ -67,8 +67,11 @@ export const templates = {
   urdu: 'السلام علیکم {name}،\n{shop} کی طرف سے یاد دہانی: آپ کی باقی رقم {amount} ہے۔ مہربانی کر کے ادا کر دیں۔ شکریہ۔',
 };
 export function buildMessage(template, values) {
-  return template.replace(/\{(name|shop|amount)\}/g, (_, k) => values[k]);
+  return template.replace(/\{\s*(name|shop|amount)\s*\}/gi, (_, k) => values[k.toLowerCase()]);
 }
+export const maxMessage = 1000;
+// The messages that the user wrote, one for each message language. Keeps only good texts, for example from a backup file.
+export const validMessages = m => Object.fromEntries(Object.keys(templates).filter(k => typeof m?.[k] === 'string' && m[k].trim() && m[k].length <= maxMessage).map(k => [k, m[k]]));
 
 // Accounts that customers can pay to. These names are the same in all languages.
 export const accountTypes = { jazzcash: 'JazzCash', easypaisa: 'Easypaisa', sadapay: 'SadaPay', nayapay: 'NayaPay', raast: 'Raast ID', bank: 'Bank', link: 'Payment link' };

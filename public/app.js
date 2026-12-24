@@ -44,7 +44,9 @@ const niceDate = s => {
   if (s === c.isoDate(y)) return t('yesterday');
   return new Date(s + 'T00:00').toLocaleDateString(locale(settings.appLanguage), { day: 'numeric', month: 'short', year: 'numeric' });
 };
-const messageFor = (p, bal) => c.buildMessage(c.templates[settings.language] ?? c.templates.roman, { name: p.name, shop: settings.shop || { english: 'our shop', urdu: 'ہماری دکان' }[settings.language] || 'hamari dukan', amount: money(bal) }) + c.paymentText(accounts(), { amount: bal, shop: settings.shop, language: settings.language, currency: settings.currency });
+const originalMessage = () => c.templates[settings.language] ?? c.templates.roman;
+const template = () => c.validMessages(settings.messages)[settings.language] ?? originalMessage();
+const messageFor = (p, bal, text = template()) => c.buildMessage(text, { name: p.name, shop: settings.shop || { english: 'our shop', urdu: 'ہماری دکان' }[settings.language] || 'hamari dukan', amount: money(bal) }) + c.paymentText(accounts(), { amount: bal, shop: settings.shop, language: settings.language, currency: settings.currency });
 const accounts = () => c.validAccounts(settings.accounts);
 const wasReminded = (p, w) => Boolean(p.remindedOn && p.remindedOn >= w.since);
 
@@ -99,7 +101,7 @@ function home() {
   const bal = balances(), live = livePeople().map(p => bal.get(p.id) ?? 0), win = c.reminderWindow(new Date());
   const waiting = win.due ? livePeople().filter(p => (bal.get(p.id) ?? 0) > 0 && !wasReminded(p, win)).length : 0;
   const pay = live.reduce((s, b) => s + Math.max(-b, 0), 0);
-  top.innerHTML = selected ? `<div class="bar"><button class="ib" data-act="select-end" aria-label="${w('cancel')}">${icon(I.close)}</button><h1 class="grow" role="status">${esc(t('nSelected', { n: selected.size }))}</h1><button class="headbtn" data-act="select-all">${w('selectAll')}</button></div>` : `<div class="bar"><h1 class="grow">${esc(settings.shop || 'Roshan Gernal Store')}</h1>${live.length ? `<button class="headbtn" data-act="select">${icon(I.check)}${w('select')}</button>` : ''}</div>
+  top.innerHTML = selected ? `<div class="bar"><button class="ib" data-act="select-end" aria-label="${w('cancel')}">${icon(I.close)}</button><h1 class="grow" role="status">${esc(t('nSelected', { n: selected.size }))}</h1><button class="headbtn" data-act="select-all">${w('selectAll')}</button></div>` : `<div class="bar"><div class="grow"><h1>Khanta</h1>${settings.shop ? `<small>${esc(settings.shop)}</small>` : ''}</div>${live.length ? `<button class="headbtn" data-act="select">${icon(I.check)}${w('select')}</button>` : ''}</div>
     <div class="totals"><div><span>${w('willGet')}</span><strong>${cash(live.reduce((s, b) => s + Math.max(b, 0), 0))}</strong></div><div><span>${w('mustPayTotal')}</span><strong>${cash(pay)}</strong></div></div>`;
   const news = releases()[0];
   view.innerHTML = `${news && !selected ? `<button class="notice update" data-act="see-update">${icon(I.down)}<span class="grow">${esc(t('update', { v: news.version }))}<small>${w('updateSee')}</small></span>${icon(I.go, 'flip')}</button>` : ''}${waiting && !selected ? `<a class="notice" href="#/remind">${icon(I.bell)}<span>${esc(t('banner', { n: waiting }))}</span></a>` : ''}
@@ -150,8 +152,36 @@ function remindPage() {
   const owing = livePeople().filter(p => (bal.get(p.id) ?? 0) > 0 && (!only || only.has(p.id))).sort((a, b) => wasReminded(a, win) - wasReminded(b, win) || bal.get(b.id) - bal.get(a.id));
   top.innerHTML = `<h1>${w('reminders')}</h1><p>${esc(win.due ? t('dueNow') : t('nextEnd', { date: niceDate(win.next) }))}</p><strong class="big">${esc(t('nPeople', { n: owing.length }))}</strong>`;
   const mine = accounts();
-  view.innerHTML = `<a class="contact paylink" href="#/accounts">${icon(I.wallet)}<span class="grow"><b>${w('accounts')}</b><small>${mine.length ? esc([...new Set(mine.map(accountTitle))].join(', ')) : w('accountsAdd')}</small></span>${icon(I.go, 'flip')}</a>` + (owing.length ? `<p class="hint pad">${w(only ? 'onlySelected' : 'onlyOwing')}</p>${only ? `<button class="plain" data-act="remind-all">${w('showAll')}</button>` : ''}<ul class="people">${owing.map(p => { const done = wasReminded(p, win); return `<li><span class="row">${avatar(p.name)}<span class="grow"><b>${esc(p.name)}</b><small><span class="gave">${cash(bal.get(p.id))}</span>${done ? ` · ${w('opened')}` : ''}</small></span></span><button class="${done ? '' : 'primary'}" data-act="remind" data-id="${esc(p.id)}">${w(!c.normalizePhone(p.phone, settings.countryCode) ? 'addNumber' : done ? 'again' : 'send')}</button></li>`; }).join('')}</ul>
-    <div class="card"><h2>${w('message')}</h2><p class="preview" dir="auto">${esc(messageFor(owing[0], bal.get(owing[0].id)))}</p><span class="hint">${w('msgHint')}</span></div>` : `<p class="empty">${w('noOwing')}</p>`);
+  view.innerHTML = `<a class="contact paylink" href="#/accounts">${icon(I.wallet)}<span class="grow"><b>${w('accounts')}</b><small>${mine.length ? esc([...new Set(mine.map(accountTitle))].join(', ')) : w('accountsAdd')}</small></span>${icon(I.go, 'flip')}</a>` + (owing.length ? `<p class="hint pad">${w(only ? 'onlySelected' : 'onlyOwing')}</p>${only ? `<button class="plain" data-act="remind-all">${w('showAll')}</button>` : ''}<ul class="people">${owing.map(p => { const done = wasReminded(p, win); return `<li><span class="row">${avatar(p.name)}<span class="grow"><b>${esc(p.name)}</b><small><span class="gave">${cash(bal.get(p.id))}</span>${done ? ` · ${w('opened')}` : ''}</small></span></span><button class="${done ? '' : 'primary'}" data-act="remind" data-id="${esc(p.id)}">${w(!c.normalizePhone(p.phone, settings.countryCode) ? 'addNumber' : done ? 'again' : 'send')}</button></li>`; }).join('')}</ul>` : `<p class="empty">${w('noOwing')}</p>`) + `
+    <div class="card"><h2>${w('message')}</h2><p class="preview" dir="auto">${esc(messageFor(...example(owing[0])))}</p><p class="hint">${w('msgHint')}</p><button data-act="edit-message">${icon(I.edit)}${w('editMessage')}</button></div>`;
+}
+// A person for the example message. Without one, use a made-up customer.
+const example = p => p ? [p, c.balanceOf(entriesOf(p.id))] : [{ name: settings.language === 'urdu' ? 'علی' : 'Ali' }, 120000];
+function messageForm() {
+  const bal = balances(), sample = example(livePeople().filter(p => (bal.get(p.id) ?? 0) > 0).sort((a, b) => bal.get(b.id) - bal.get(a.id))[0]);
+  const form = openForm(t('editMessage'), `<label>${w('message')} (${languages[settings.language] ?? languages.roman})<textarea name="text" rows="7" maxlength="${c.maxMessage}" dir="auto">${esc(template())}</textarea></label>
+    <div><p class="hint">${w('msgAdd')}</p><div class="chips">${[['name', 'msgName'], ['shop', 'shop'], ['amount', 'amount']].map(([id, text]) => `<button type="button" class="chip" data-act="message-word" data-id="${id}">+ ${w(text)}</button>`).join('')}</div></div>
+    <p class="warn" role="status" hidden>${w('msgNoAmount')}</p>
+    <div><h2>${w('msgPreview')}</h2><p class="preview" dir="auto"></p></div>
+    <button type="button" class="plain" data-act="message-original">${w('msgOriginal')}</button>`, async f => {
+    const text = f.text.replace(/\r\n/g, '\n').trim(), messages = c.validMessages(settings.messages);
+    if (!text) return t('eMessage');
+    if (text === originalMessage()) delete messages[settings.language]; else messages[settings.language] = text;
+    await saveSettings({ messages });
+    say(t('saved'));
+  });
+  const el = form.elements.text, show = () => {
+    form.querySelector('.preview').textContent = messageFor(...sample, el.value);
+    form.querySelector('.warn').hidden = /\{\s*amount\s*\}/i.test(el.value);
+  };
+  el.setSelectionRange(el.value.length, el.value.length);
+  form.addEventListener('input', show);
+  show();
+}
+function setMessage(change) {
+  const el = dialog.querySelector('textarea');
+  change(el);
+  el.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
 const typeName = type => type === 'bank' ? t('bank') : type === 'link' ? t('payLink') : c.accountTypes[type];
@@ -373,7 +403,7 @@ window.appUpdateState = (state, n) => {
 };
 
 function exportBackup() {
-  const text = JSON.stringify({ app: 'roshan-gernal-store', version: 1, people, entries, settings }), name = `roshan-gernal-store-${c.isoDate(new Date())}.json`;
+  const text = JSON.stringify({ app: 'roshan-gernal-store', version: 1, people, entries, settings }), name = `khanta-backup-${c.isoDate(new Date())}.json`;
   if (native) return native.saveBackup(name, text);
   const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
   Object.assign(document.createElement('a'), { href: url, download: name }).click();
@@ -388,9 +418,9 @@ async function importBackup(file) {
   const newer = (incoming, mine) => { const m = new Map(mine.map(r => [r.id, r.updatedAt])); return incoming.filter(r => r.updatedAt > (m.get(r.id) ?? -1)); };
   const rows = { people: newer(data.people, people), entries: newer(data.entries, entries) };
   const s = data.settings;
-  if (s && s.updatedAt > settings.updatedAt && ['shop', 'currency', 'countryCode', 'language'].every(k => typeof s[k] === 'string')) rows.settings = [{ ...s, accounts: s.accounts ? c.validAccounts(s.accounts) : settings.accounts, id: 'main' }];
-  // A new phone can have newer settings but no accounts yet: take the accounts from the backup.
-  else if (s?.accounts && !settings.accounts) rows.settings = [{ ...settings, accounts: c.validAccounts(s.accounts), updatedAt: Date.now() }];
+  if (s && s.updatedAt > settings.updatedAt && ['shop', 'currency', 'countryCode', 'language'].every(k => typeof s[k] === 'string')) rows.settings = [{ ...s, accounts: s.accounts ? c.validAccounts(s.accounts) : settings.accounts, messages: s.messages ? c.validMessages(s.messages) : settings.messages, id: 'main' }];
+  // A new phone can have newer settings but no accounts or messages yet: take them from the backup.
+  else if ((s?.accounts && !settings.accounts) || (s?.messages && !settings.messages)) rows.settings = [{ ...settings, accounts: settings.accounts ?? c.validAccounts(s.accounts), messages: settings.messages ?? c.validMessages(s.messages), updatedAt: Date.now() }];
   await commit(rows);
   say(t('restored', { n: rows.entries.length }));
 }
@@ -437,6 +467,13 @@ const actions = {
   },
   'see-update': updateForm,
   'check-update': () => checkUpdate(true),
+  'edit-message': messageForm,
+  'message-original': () => setMessage(el => { el.value = originalMessage(); }),
+  'message-word': k => setMessage(el => {
+    const at = el.selectionStart, space = at && !/\s/.test(el.value[at - 1]) ? ' ' : '';
+    if (el.value.length + k.length + 3 <= c.maxMessage) el.setRangeText(`${space}{${k}}`, at, el.selectionEnd, 'end');
+    el.focus();
+  }),
   'add-account': () => accountForm(),
   'edit-account': id => accountForm(accounts().find(a => a.id === id)),
   'delete-account': async id => {
@@ -499,7 +536,7 @@ document.addEventListener('submit', ev => {
 });
 addEventListener('hashchange', () => { if (dialog.open) dialog.close(); render(); toNewest(); });
 // The keyboard makes the screen smaller: keep the field in use above the Save button.
-const showField = () => { if (dialog.open && dialog.contains(document.activeElement) && document.activeElement.matches('input')) document.activeElement.scrollIntoView({ block: 'center' }); };
+const showField = () => { if (dialog.open && dialog.contains(document.activeElement) && document.activeElement.matches('input,textarea')) document.activeElement.scrollIntoView({ block: 'center' }); };
 addEventListener('resize', () => requestAnimationFrame(showField));
 dialog.addEventListener('focusin', () => requestAnimationFrame(showField));
 // Refresh when the app comes back: the date can be different now. Keep typed text on Settings.

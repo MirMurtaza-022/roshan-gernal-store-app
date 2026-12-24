@@ -19,7 +19,7 @@ def nodes():
     busy = next((label(n) for n in found if "isn't responding" in label(n)), None)
     if busy:
         # The virtual phone is too slow. This is a failure only if it is our app.
-        assert 'Roshan' not in busy, busy
+        assert not re.search('Roshan|Khanta', busy), busy
         print('  virtual phone:', busy, flush=True)
         for n in found:
             if label(n) == 'Wait': press(n)

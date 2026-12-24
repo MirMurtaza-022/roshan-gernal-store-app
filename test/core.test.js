@@ -31,6 +31,11 @@ test('message and link', () => {
   assert.equal(new URL(c.whatsappLink('92300', m)).searchParams.get('text'), m);
   assert.match(c.whatsappLink('92300', m, { mobile: true, online: false }), /^whatsapp:/);
 });
+test('the user can write the message', () => {
+  assert.equal(c.buildMessage('Salam { Name }! {AMOUNT} {shop} {other}', { name: '{amount}', shop: 'S', amount: 'Rs 5' }), 'Salam {amount}! Rs 5 S {other}');
+  assert.deepEqual(c.validMessages({ roman: 'Hi {name}', urdu: ' ', english: 'x'.repeat(c.maxMessage + 1), other: 'x' }), { roman: 'Hi {name}' });
+  for (const bad of [undefined, null, 5, 'text', { roman: 5 }]) assert.deepEqual(c.validMessages(bad), {});
+});
 test('payment accounts', () => {
   for (const n of ['0300 1234567', '+92 300-1234567', '۰۳۰۰۱۲۳۴۵۶۷']) assert.equal(c.cleanAccount('jazzcash', n), '03001234567', n);
   for (const n of ['', '0300123456', '030012345678', '0421234567', 'abc 03001234567', '+14155550100']) assert.equal(c.cleanAccount('easypaisa', n), null, n);
@@ -79,7 +84,7 @@ test('update list', async () => {
   assert.deepEqual([all[0].code, all[0].version], [Number(code), version]);
   for (const r of all) for (const l of ['english', 'urdu', 'roman']) assert.equal(r.new[l].length, r.new.english.length);
   assert.deepEqual(c.newReleases(text, Number(code)), []);
-  assert.deepEqual(c.newReleases(text, 5).map(r => r.version), ['2.5', '2.4']);
+  assert.deepEqual(c.newReleases(text, 5).map(r => r.version), ['2.6', '2.5', '2.4']);
   for (const bad of [null, '', '<html>', '{}', '{"releases":[null,{"code":"9"},{"code":99,"version":"9","new":{}}]}']) assert.deepEqual(c.newReleases(bad, 0), []);
 });
 test('backup check', () => {

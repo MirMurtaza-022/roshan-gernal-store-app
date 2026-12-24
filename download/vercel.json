@@ -4,7 +4,7 @@
   "headers": [
     { "source": "/roshan-gernal-store.apk", "headers": [
       { "key": "Content-Type", "value": "application/vnd.android.package-archive" },
-      { "key": "Content-Disposition", "value": "attachment; filename=\"roshan-gernal-store.apk\"" },
+      { "key": "Content-Disposition", "value": "attachment; filename=\"khanta.apk\"" },
       { "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }
     ] },
     { "source": "/(.*)", "headers": [

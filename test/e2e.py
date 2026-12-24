@@ -69,18 +69,28 @@ def main():
     find('WhatsApp opened'); shot('11-reminders')
     sh('input keyevent BACK'); find('You will get')
 
+    step('the user edits the message, and WhatsApp gets the new text')
+    tap_to('^Reminders$', '^Edit message$'); tap_to('^Edit message$', '^The customer sees this$')
+    tap(r'^\+ Shop name$'); time.sleep(1); sh("input text '%sCall%s0300.%sThank%syou'"); time.sleep(2); field_is_clear(); shot('11b-message')
+    tap('^Save$'); find('Roshan Gernal Store Call 0300. Thank you'); shot('11c-message-saved')
+    sh('logcat -c'); tap('^Send again$'); time.sleep(2)
+    log = sh('logcat -d -s WAStub:I'); print(log)
+    assert '923001234567|Assalam o Alaikum Ali, ' in log and 'Roshan Gernal Store Call 0300. Thank you' in log and 'Rs 1,200' in log
+    assert 'JazzCash: 03451112223 (Mir)' in log
+    find('^Edit message$'); sh('input keyevent BACK'); find('You will get')
+
     step('save a backup, erase the app, restore')
     tap('^Settings$'); find('^Shop name'); sh('input swipe 500 1500 500 300'); time.sleep(1); tap('^Save backup$')
-    find('^roshan-gernal-store-.*'); tap('(?i)^save$'); find('^Backup$')
+    find('^khanta-backup-.*'); tap('(?i)^save$'); find('^Backup$')
     for _ in range(10):
-        files = sh('find /sdcard/ -name "roshan-gernal-store-*.json" -size +0 2>/dev/null', False).split()
+        files = sh('find /sdcard/ -name "khanta-backup-*.json" -size +0 2>/dev/null', False).split()
         if files: break
         time.sleep(1)
     assert files, 'backup file is missing'
     sh(f'pm clear {PKG}'); time.sleep(4); launch(); find('Your khata is empty')
-    tap('^Settings$'); find('^Shop name'); sh('input swipe 500 1500 500 300'); time.sleep(1); tap('^Restore backup$'); time.sleep(2); tap(r'^roshan-gernal-store-.*json'); allow()
+    tap('^Settings$'); find('^Shop name'); sh('input swipe 500 1500 500 300'); time.sleep(1); tap('^Restore backup$'); time.sleep(2); tap(r'^khanta-backup-.*json'); allow()
     tap('^People$'); find('Rs 2,200'); find('Rs 1,200')
-    tap('^Reminders$'); find('JazzCash: 03451112223')
+    tap('^Reminders$'); find('JazzCash: 03451112223'); find('Call 0300. Thank you')
 
     step('Urdu')
     tap('^Settings$'); time.sleep(1); sh('input swipe 500 500 500 1700'); time.sleep(1); tap('^اردو$'); tap('^لوگ$'); find('آپ کو ملیں گے'); shot('12-urdu')
@@ -99,4 +109,5 @@ def main():
     find('مہینے کا آخر: یاد دہانی بھیجیں', 5); shot('13-notification')
     tap('مہینے کا آخر: یاد دہانی بھیجیں'); find('مہینے کے آخر کی یاد دہانی کا وقت ہے'); shot('14-due')
     sh('input keyevent HOME'); sh('input swipe 540 1800 540 500'); time.sleep(3); shot('15-logo')
+    assert "label='Khanta'" in subprocess.run('$(ls -d $ANDROID_HOME/build-tools/*/ | tail -1)aapt2 dump badging roshan-gernal-store.apk', shell=True, capture_output=True, text=True).stdout
 run(main)
