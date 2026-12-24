@@ -49,6 +49,45 @@ export function buildMessage(template, values) {
   return template.replace(/\{(name|shop|amount)\}/g, (_, k) => values[k]);
 }
 
+// Accounts that customers can pay to. These names are the same in all languages.
+export const accountTypes = { jazzcash: 'JazzCash', easypaisa: 'Easypaisa', sadapay: 'SadaPay', nayapay: 'NayaPay', raast: 'Raast ID', bank: 'Bank', link: 'Payment link' };
+
+function validIban(s) {
+  if (!/^PK\d{2}[A-Z]{4}[A-Z0-9]{16}$/.test(s)) return false;
+  const digits = [...s.slice(4) + s.slice(0, 4)].map(ch => parseInt(ch, 36)).join('');
+  return [...digits].reduce((rest, ch) => (rest * 10 + Number(ch)) % 97, 0) === 1;
+}
+// Returns the number in its clean form, or null. A wrong number sends money to a stranger, so the check is strict.
+export function cleanAccount(type, raw) {
+  const text = latinDigits(String(raw ?? '')).trim();
+  if (type === 'link') {
+    try { const u = new URL(text); return u.protocol === 'https:' && u.hostname.includes('.') && !/\s/.test(text) ? text : null; } catch { return null; }
+  }
+  if (type === 'bank') {
+    const s = text.replace(/[\s-]/g, '').toUpperCase();
+    return /^\d{8,20}$/.test(s) || validIban(s) ? s : null;
+  }
+  if (type === 'nayapay' && /^[\w.-]+@nayapay$/i.test(text)) return text.toLowerCase();
+  if (!Object.hasOwn(accountTypes, type) || /[^\d\s+()-]/.test(text)) return null;
+  const d = normalizePhone(text, '92');
+  return /^923\d{9}$/.test(d ?? '') ? '0' + d.slice(2) : null;
+}
+export const accountTitle = a => a.type === 'bank' ? a.bank : accountTypes[a.type];
+// Keeps only good accounts, for example from a backup file.
+export const validAccounts = list => Array.isArray(list) ? list.filter(a => typeof a?.id === 'string' && typeof a.name === 'string' && a.name && typeof a.bank === 'string'
+  && (a.type !== 'bank' || a.bank) && cleanAccount(a.type, a.number) === a.number) : [];
+
+const payWords = {
+  english: ['You can pay online here:', 'After you pay, please send the screenshot here.'],
+  roman: ['Aap online yahan pay kar sakte hain:', 'Pay karne ke baad screenshot yahan bhej dein.'],
+  urdu: ['آپ آن لائن یہاں ادائیگی کر سکتے ہیں:', 'ادائیگی کے بعد اسکرین شاٹ یہاں بھیج دیں۔'],
+};
+export function paymentText(accounts, language) {
+  if (!accounts.length) return '';
+  const [first, last] = payWords[language] ?? payWords.roman;
+  return `\n\n${first}\n${accounts.map(a => `${accountTitle(a)}: ${a.number} (${a.name})`).join('\n')}\n\n${last}`;
+}
+
 export function whatsappLink(phone, text, { mobile = false, online = true } = {}) {
   const q = encodeURIComponent(text);
   // wa.me is a web page. Without internet, open the WhatsApp app directly; it holds the message until it connects.

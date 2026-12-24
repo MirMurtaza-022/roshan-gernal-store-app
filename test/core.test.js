@@ -31,6 +31,22 @@ test('message and link', () => {
   assert.equal(new URL(c.whatsappLink('92300', m)).searchParams.get('text'), m);
   assert.match(c.whatsappLink('92300', m, { mobile: true, online: false }), /^whatsapp:/);
 });
+test('payment accounts', () => {
+  for (const n of ['0300 1234567', '+92 300-1234567', '۰۳۰۰۱۲۳۴۵۶۷']) assert.equal(c.cleanAccount('jazzcash', n), '03001234567', n);
+  for (const n of ['', '0300123456', '030012345678', '0421234567', 'abc 03001234567', '+14155550100']) assert.equal(c.cleanAccount('easypaisa', n), null, n);
+  assert.equal(c.cleanAccount('nayapay', 'Ali.Khan@NayaPay'), 'ali.khan@nayapay');
+  assert.equal(c.cleanAccount('bank', 'pk36 scbl 0000 0011 2345 6702'), 'PK36SCBL0000001123456702');
+  assert.equal(c.cleanAccount('bank', 'PK36SCBL0000001123456703'), null);
+  assert.equal(c.cleanAccount('bank', '1234-5678 9012'), '123456789012');
+  assert.equal(c.cleanAccount('link', 'https://pay.example.com/x?a=1'), 'https://pay.example.com/x?a=1');
+  for (const n of ['http://pay.example.com', 'javascript:alert(1)', 'pay.example.com']) assert.equal(c.cleanAccount('link', n), null, n);
+  assert.equal(c.cleanAccount('other', '03001234567'), null);
+  const a = { id: '1', type: 'jazzcash', bank: '', number: '03001234567', name: 'Mir' }, b = { id: '2', type: 'bank', bank: 'HBL', number: '123456789012', name: 'Mir' };
+  assert.deepEqual(c.validAccounts([a, b, null, { ...a, number: '5' }, { ...b, bank: '' }]), [a, b]);
+  assert.deepEqual(c.validAccounts(undefined), []);
+  assert.equal(c.paymentText([], 'roman'), '');
+  for (const lang of ['english', 'roman', 'urdu']) assert.match(c.paymentText([a, b], lang), /\nJazzCash: 03001234567 \(Mir\)\nHBL: 123456789012 \(Mir\)\n/);
+});
 test('backup check', () => {
   assert.equal(c.validBackup({ app: 'roshan-gernal-store', people: [], entries: [] }), true);
   assert.equal(c.validBackup({ app: 'roshan-gernal-store', people: [], entries: [{ id: 'x', amount: '5' }] }), false);

@@ -47,10 +47,16 @@ def main():
     tap('^Add person$'); tap('^Choose from contacts'); time.sleep(2); tap('^Ali'); find('^I gave: Ali$'); shot('10-already')
     tap('^Cancel$')
 
+    step('add a JazzCash account for online payment')
+    tap_to('^Reminders$', '^Payment accounts'); tap_to('^Payment accounts', '^Add account$'); tap_to('^Add account$', '^Account mobile number')
+    find('^Easypaisa$'); field(0, '03451112223'); next_field('Mir'); field_is_clear(); shot('10b-account-form'); tap('^Save$')
+    find('03451112223'); time.sleep(1); shot('10c-accounts'); sh('input keyevent BACK'); find('^Message$')
+
     step('WhatsApp gets the correct number and message')
-    sh('logcat -c'); tap('^Reminders$'); find('^Message$'); tap('^Send$'); time.sleep(2)
+    sh('logcat -c'); find('^Message$'); tap('^Send$'); time.sleep(2)
     log = sh('logcat -d -s WAStub:I'); print(log)
     assert '923001234567|Assalam o Alaikum Ali, Roshan Gernal Store' in log and 'Rs 1,200' in log
+    assert 'JazzCash: 03451112223 (Mir)' in log
     find('WhatsApp opened'); shot('11-reminders')
     sh('input keyevent BACK'); find('You will get')
 
@@ -65,6 +71,7 @@ def main():
     sh(f'pm clear {PKG}'); time.sleep(4); launch(); find('Your khata is empty')
     tap('^Settings$'); find('^Shop name'); sh('input swipe 500 1500 500 300'); time.sleep(1); tap('^Restore backup$'); time.sleep(2); tap(r'^roshan-gernal-store-.*json'); allow()
     tap('^People$'); find('Rs 2,200'); find('Rs 1,200')
+    tap('^Reminders$'); find('JazzCash: 03451112223')
 
     step('Urdu')
     tap('^Settings$'); time.sleep(1); sh('input swipe 500 500 500 1700'); time.sleep(1); tap('^اردو$'); tap('^لوگ$'); find('آپ کو ملیں گے'); shot('12-urdu')

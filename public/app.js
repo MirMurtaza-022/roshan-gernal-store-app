@@ -44,7 +44,8 @@ const niceDate = s => {
   if (s === c.isoDate(y)) return t('yesterday');
   return new Date(s + 'T00:00').toLocaleDateString(locale(settings.appLanguage), { day: 'numeric', month: 'short', year: 'numeric' });
 };
-const messageFor = (p, bal) => c.buildMessage(c.templates[settings.language] ?? c.templates.roman, { name: p.name, shop: settings.shop || { english: 'our shop', urdu: 'ہماری دکان' }[settings.language] || 'hamari dukan', amount: money(bal) });
+const messageFor = (p, bal) => c.buildMessage(c.templates[settings.language] ?? c.templates.roman, { name: p.name, shop: settings.shop || { english: 'our shop', urdu: 'ہماری دکان' }[settings.language] || 'hamari dukan', amount: money(bal) }) + c.paymentText(accounts(), settings.language);
+const accounts = () => c.validAccounts(settings.accounts);
 const wasReminded = (p, w) => Boolean(p.remindedOn && p.remindedOn >= w.since);
 
 function say(text, undo) {
@@ -65,7 +66,7 @@ const icon = (d, cls = '') => `<svg class="ico ${cls}" viewBox="0 0 24 24" aria-
 const I = {
   back: 'M19 12H5M11 6l-6 6 6 6', search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M16 16l4.5 4.5', plus: 'M12 5v14M5 12h14', edit: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
   addUser: 'M10 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M3 20c0-4 3-6 7-6 1.500 0 2.800.3 4 .9M18 14v6M15 17h6', book: 'M6 3h12v18H6zM3 8h3M3 12h3M3 16h3M12 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4M9 17c0-2 1-3 3-3s3 1 3 3',
-  go: 'M9 6l6 6-6 6', bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4', chat: 'M4 20l1.500-4A8 8 0 1 1 9 19z',
+  wallet: 'M4 6h13v3M4 6v13h16V9H4M16 14h.01', go: 'M9 6l6 6-6 6', bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4', chat: 'M4 20l1.500-4A8 8 0 1 1 9 19z',
 };
 const hue = s => [...s].reduce((h, ch) => (h * 31 + ch.codePointAt(0)) % 6, 0);
 const initials = name => { const p = name.trim().split(/\s+/).filter(Boolean); return p.length ? [...p[0]][0] + (p.length > 1 && /^[\x00-\x7f]+$/.test(name) ? [...p.at(-1)][0] : '') : '?'; };
@@ -115,8 +116,44 @@ function remindPage() {
   const win = c.reminderWindow(new Date()), bal = balances();
   const owing = livePeople().filter(p => (bal.get(p.id) ?? 0) > 0).sort((a, b) => wasReminded(a, win) - wasReminded(b, win) || bal.get(b.id) - bal.get(a.id));
   top.innerHTML = `<h1>${w('reminders')}</h1><p>${esc(win.due ? t('dueNow') : t('nextEnd', { date: niceDate(win.next) }))}</p><strong class="big">${esc(t('nPeople', { n: owing.length }))}</strong>`;
-  view.innerHTML = owing.length ? `<p class="hint pad">${w('onlyOwing')}</p><ul class="people">${owing.map(p => { const done = wasReminded(p, win); return `<li><span class="row">${avatar(p.name)}<span class="grow"><b>${esc(p.name)}</b><small><span class="gave">${cash(bal.get(p.id))}</span>${done ? ` · ${w('opened')}` : ''}</small></span></span><button class="${done ? '' : 'primary'}" data-act="remind" data-id="${esc(p.id)}">${w(!c.normalizePhone(p.phone, settings.countryCode) ? 'addNumber' : done ? 'again' : 'send')}</button></li>`; }).join('')}</ul>
-    <div class="card"><h2>${w('message')}</h2><p class="preview" dir="auto">${esc(messageFor(owing[0], bal.get(owing[0].id)))}</p><span class="hint">${w('msgHint')}</span></div>` : `<p class="empty">${w('noOwing')}</p>`;
+  const mine = accounts();
+  view.innerHTML = `<a class="contact paylink" href="#/accounts">${icon(I.wallet)}<span class="grow"><b>${w('accounts')}</b><small>${mine.length ? esc([...new Set(mine.map(accountTitle))].join(', ')) : w('accountsAdd')}</small></span>${icon(I.go, 'flip')}</a>` + (owing.length ? `<p class="hint pad">${w('onlyOwing')}</p><ul class="people">${owing.map(p => { const done = wasReminded(p, win); return `<li><span class="row">${avatar(p.name)}<span class="grow"><b>${esc(p.name)}</b><small><span class="gave">${cash(bal.get(p.id))}</span>${done ? ` · ${w('opened')}` : ''}</small></span></span><button class="${done ? '' : 'primary'}" data-act="remind" data-id="${esc(p.id)}">${w(!c.normalizePhone(p.phone, settings.countryCode) ? 'addNumber' : done ? 'again' : 'send')}</button></li>`; }).join('')}</ul>
+    <div class="card"><h2>${w('message')}</h2><p class="preview" dir="auto">${esc(messageFor(owing[0], bal.get(owing[0].id)))}</p><span class="hint">${w('msgHint')}</span></div>` : `<p class="empty">${w('noOwing')}</p>`);
+}
+
+const typeName = type => type === 'bank' ? t('bank') : type === 'link' ? t('payLink') : c.accountTypes[type];
+const accountTitle = a => a.type === 'link' ? t('payLink') : c.accountTitle(a);
+function accountsPage() {
+  const mine = accounts();
+  top.innerHTML = `<div class="bar"><a class="ib" href="#/remind" aria-label="${w('back')}">${icon(I.back, 'flip')}</a><h1>${w('accounts')}</h1></div>`;
+  view.innerHTML = `<p class="hint pad gap">${w('accountsHint')}</p><div class="accounts">${mine.map(a => `<button class="account" data-act="edit-account" data-id="${esc(a.id)}"><span class="grow"><b>${esc(accountTitle(a))}</b><bdi dir="ltr">${esc(a.number)}</bdi><small>${esc(a.name)}</small></span>${icon(I.edit)}</button>`).join('')}
+    <button class="primary" data-act="add-account">${icon(I.plus)}${w('addAccount')}</button></div>`;
+}
+function accountForm(a) {
+  const form = openForm(t(a ? 'editAccount' : 'addAccount'), `<div class="kinds" role="radiogroup" aria-label="${w('accounts')}">${Object.keys(c.accountTypes).map(k => `<label><input type="radio" name="type" value="${k}"${k === (a?.type ?? 'jazzcash') ? ' checked' : ''}><span>${esc(typeName(k))}</span></label>`).join('')}</div>
+    <label id="bank">${w('bankName')}<input name="bank" maxlength="40" autocomplete="off" placeholder="HBL, Meezan, UBL…" value="${esc(a?.bank)}"></label>
+    <label><span id="number-label"></span><input name="number" dir="ltr" maxlength="300" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(a?.number)}"></label>
+    <label>${w('accountName')}<input name="name" maxlength="60" autocomplete="off" value="${esc(a?.name)}"><small>${w('accountNameHint')}</small></label>
+    ${a ? `<button type="button" class="plain danger" data-act="delete-account" data-id="${esc(a.id)}">${w('delAccount')}</button>` : ''}`, async f => {
+    const number = c.cleanAccount(f.type, f.number), bank = f.type === 'bank' ? f.bank.trim() : '', name = f.name.trim(), mine = accounts();
+    if (f.type === 'bank' && !bank) return t('eBank');
+    if (!number) return f.type === 'link' ? t('eLink') : t('eAccount');
+    if (!name) return t('eName');
+    if (mine.some(x => x.id !== a?.id && x.type === f.type && x.number === number)) return t('eAccountSame');
+    const row = { id: a?.id ?? crypto.randomUUID(), type: f.type, bank, number, name };
+    await saveSettings({ accounts: a ? mine.map(x => x.id === a.id ? row : x) : [...mine, row] });
+    say(t('saved'));
+  });
+  const el = form.elements;
+  const show = () => {
+    const type = el.type.value;
+    $('#bank').hidden = type !== 'bank';
+    $('#number-label').textContent = type === 'link' ? t('payLink') : type === 'bank' ? t('bankAccount') : t('mobileAccount');
+    el.number.inputMode = type === 'link' ? 'url' : type === 'bank' || type === 'nayapay' ? 'text' : 'tel';
+    el.number.placeholder = type === 'link' ? 'https://' : type === 'bank' ? 'PK00 ABCD 0000 0000 0000 0000' : '0300 1234567';
+  };
+  form.addEventListener('change', show);
+  show();
 }
 
 function settingsPage() {
@@ -136,8 +173,8 @@ function render() {
   let p;
   try { p = page === 'p' && person(decodeURIComponent(id ?? '')); } catch { p = null; }
   document.body.classList.toggle('person', Boolean(p));
-  if (p) personPage(p); else if (page === 'remind') remindPage(); else if (page === 'settings') settingsPage(); else home();
-  const active = page === 'remind' ? '#/remind' : page === 'settings' ? '#/settings' : '#/';
+  if (p) personPage(p); else if (page === 'remind') remindPage(); else if (page === 'accounts') accountsPage(); else if (page === 'settings') settingsPage(); else home();
+  const active = page === 'remind' || page === 'accounts' ? '#/remind' : page === 'settings' ? '#/settings' : '#/';
   document.querySelectorAll('#tabs a').forEach(a => a.getAttribute('href') === active ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
 }
 const toNewest = () => scrollTo(0, document.body.classList.contains('person') ? document.body.scrollHeight : 0);
@@ -161,7 +198,7 @@ function openForm(title, html, onSave) {
   const inputs = [...form.querySelectorAll('.fields input:not([type=radio])')];
   inputs.forEach((el, i) => { el.enterKeyHint = i < inputs.length - 1 ? 'next' : 'done'; });
   form.onkeydown = ev => {
-    const next = inputs[inputs.indexOf(ev.target) + 1];
+    const next = inputs.includes(ev.target) && inputs.slice(inputs.indexOf(ev.target) + 1).find(el => el.offsetParent);
     if (ev.key === 'Enter' && next) { ev.preventDefault(); next.focus(); }
   };
   if (!dialog.open) dialog.showModal();
@@ -275,7 +312,9 @@ async function importBackup(file) {
   const newer = (incoming, mine) => { const m = new Map(mine.map(r => [r.id, r.updatedAt])); return incoming.filter(r => r.updatedAt > (m.get(r.id) ?? -1)); };
   const rows = { people: newer(data.people, people), entries: newer(data.entries, entries) };
   const s = data.settings;
-  if (s && s.updatedAt > settings.updatedAt && ['shop', 'currency', 'countryCode', 'language'].every(k => typeof s[k] === 'string')) rows.settings = [{ ...s, id: 'main' }];
+  if (s && s.updatedAt > settings.updatedAt && ['shop', 'currency', 'countryCode', 'language'].every(k => typeof s[k] === 'string')) rows.settings = [{ ...s, accounts: s.accounts ? c.validAccounts(s.accounts) : settings.accounts, id: 'main' }];
+  // A new phone can have newer settings but no accounts yet: take the accounts from the backup.
+  else if (s?.accounts && !settings.accounts) rows.settings = [{ ...settings, accounts: c.validAccounts(s.accounts), updatedAt: Date.now() }];
   await commit(rows);
   say(t('restored', { n: rows.entries.length }));
 }
@@ -311,6 +350,14 @@ const actions = {
     dialog.close();
     location.hash = '#/';
     say(`${t('deleted')}: ${p.name}`, () => commit({ people: [{ ...p, updatedAt: Date.now() }] }));
+  },
+  'add-account': () => accountForm(),
+  'edit-account': id => accountForm(accounts().find(a => a.id === id)),
+  'delete-account': async id => {
+    const old = accounts();
+    await saveSettings({ accounts: old.filter(a => a.id !== id) });
+    dialog.close();
+    say(t('deleted'), () => saveSettings({ accounts: old }));
   },
   remind, close: () => dialog.close(), export: exportBackup, import: () => $('#file').click(),
 };
@@ -349,6 +396,7 @@ onOtherTab(() => run(async () => { await reload(); if (!location.hash.startsWith
 // Called by the Android app.
 window.appBack = () => {
   if (dialog.open) { dialog.close(); return true; }
+  if (location.hash === '#/accounts') { location.hash = '#/remind'; return true; }
   if (location.hash && location.hash !== '#/') { location.hash = '#/'; return true; }
   return false;
 };
