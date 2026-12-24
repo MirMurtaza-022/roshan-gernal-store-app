@@ -1,4 +1,5 @@
 """Opens the payment page in Chrome on the virtual phone, as a customer does from WhatsApp."""
+import json, urllib.request
 from phone import *
 DETAILS = '#n=03451112223&h=Mir&s=Roshan+Gernal+Store&l=r&a=1200'
 
@@ -16,6 +17,11 @@ def see(pattern, timeout=90):
             if re.search('^(No thanks|No, thanks|Got it|Use without an account)$', label(n)): press(n); break
         assert time.time() < end, f'not on screen: {pattern}'
         time.sleep(.5)
+
+def open_pages():
+    adb('forward', 'tcp:9222', 'localabstract:chrome_devtools_remote')
+    with urllib.request.urlopen('http://localhost:9222/json', timeout=15) as answer:
+        return [p['url'] for p in json.load(answer) if p.get('type') == 'page']
 
 problems = []
 def see_store(name):
@@ -48,7 +54,12 @@ def main():
         sh('logcat -c'); press(see('^Number copy karein aur NayaPay')); time.sleep(5); shot('pay-app')
         log = sh('logcat -d -s PayStub:I'); print(log)
         assert 'https://www.nayapay.com/inapp/home|03451112223' in log
-        sh('input keyevent BACK'); time.sleep(4); see('Rs 1,200') # The page must not go to the store after the app opened.
+        sh('input keyevent BACK'); time.sleep(5)
+        # The page must stay, and not go to the store, after the app opened. Ask Chrome itself: after a return
+        # from another app, the screen reader data of Chrome on Android 15 can miss the page text.
+        front = sh('dumpsys activity activities | grep -i ResumedActivity', False); pages = open_pages(); shot('pay-return'); print(front, pages)
+        assert 'com.android.chrome' in front and 'com.android.vending' not in front, front
+        assert any('/nayapay#' in p for p in pages) and not any('play.google.com' in p for p in pages), pages
 
         step('without the app, the store page opens')
         open_page('jazzcash'); time.sleep(3); press(see('^Number copy karein aur JazzCash')); see_store('button')
