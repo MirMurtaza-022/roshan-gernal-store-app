@@ -3,14 +3,17 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-const root = fileURLToPath(new URL('./public', import.meta.url));
+const folder = name => fileURLToPath(new URL(name, import.meta.url));
+const root = folder('./public'), pay = folder('./download');
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 createServer(async (req, res) => {
   try {
     let path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     if (path === '/') path = '/index.html';
-    const file = normalize(join(root, path));
-    if (!file.startsWith(root + sep)) throw new Error('outside root');
+    // The payment page, as in download/vercel.json.
+    if (/^\/(jazzcash|easypaisa|sadapay|nayapay|raast|bank)$/.test(path)) path = '/pay.html';
+    const base = /^\/pay\.(html|css|js)$/.test(path) ? pay : root, file = normalize(join(base, path));
+    if (!file.startsWith(base + sep)) throw new Error('outside root');
     const body = await readFile(file);
     res.writeHead(200, { 'Content-Type': types[extname(file)] ?? 'application/octet-stream', 'Cache-Control': 'no-cache' });
     res.end(body);

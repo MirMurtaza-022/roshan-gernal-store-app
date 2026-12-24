@@ -44,7 +44,7 @@ const niceDate = s => {
   if (s === c.isoDate(y)) return t('yesterday');
   return new Date(s + 'T00:00').toLocaleDateString(locale(settings.appLanguage), { day: 'numeric', month: 'short', year: 'numeric' });
 };
-const messageFor = (p, bal) => c.buildMessage(c.templates[settings.language] ?? c.templates.roman, { name: p.name, shop: settings.shop || { english: 'our shop', urdu: 'ہماری دکان' }[settings.language] || 'hamari dukan', amount: money(bal) }) + c.paymentText(accounts(), settings.language);
+const messageFor = (p, bal) => c.buildMessage(c.templates[settings.language] ?? c.templates.roman, { name: p.name, shop: settings.shop || { english: 'our shop', urdu: 'ہماری دکان' }[settings.language] || 'hamari dukan', amount: money(bal) }) + c.paymentText(accounts(), { amount: bal, shop: settings.shop, language: settings.language, currency: settings.currency });
 const accounts = () => c.validAccounts(settings.accounts);
 const wasReminded = (p, w) => Boolean(p.remindedOn && p.remindedOn >= w.since);
 
@@ -82,9 +82,9 @@ function balanceLabel(b) {
 
 const filters = { all: () => true, fGet: b => b > 0, fPay: b => b < 0, clear: b => b === 0 };
 function peopleList() {
-  const bal = balances(), q = query.trim().toLowerCase(), last = new Map(livePeople().map(p => [p.id, lastOf(p.id)]));
+  const bal = balances(), q = query.trim().toLowerCase(), numbers = p => { const f = c.formatPhone(p.phone); return `${p.phone} ${f} ${f.replace('+92 ', '0')} ${f.replace(/^\+92 /, '0').replace(' ', '')}`; }, last = new Map(livePeople().map(p => [p.id, lastOf(p.id)]));
   const recent = p => Math.max(last.get(p.id)?.createdAt ?? 0, p.createdAt ?? 0);
-  const found = livePeople().filter(p => (p.name + ' ' + p.phone).toLowerCase().includes(q) && filters[filter](bal.get(p.id) ?? 0)).sort((a, b) => recent(b) - recent(a));
+  const found = livePeople().filter(p => `${p.name} ${numbers(p)}`.toLowerCase().includes(q) && filters[filter](bal.get(p.id) ?? 0)).sort((a, b) => recent(b) - recent(a));
   if (!livePeople().length) return `<div class="empty"><b>${w('empty')}</b><p>${w('emptyHint')}</p><p>${w('appLang')}</p><div class="chips center">${Object.entries(languages).map(([k, v]) => `<button class="chip" data-act="language" data-id="${k}" aria-pressed="${settings.appLanguage === k}">${v}</button>`).join('')}</div></div>`;
   if (!found.length) return `<p class="empty">${w('noFound')}</p>`;
   return `<ul class="people">${found.map(p => { const e = last.get(p.id); return `<li><a class="row" href="#/p/${encodeURIComponent(p.id)}">${avatar(p.name)}<span class="grow"><b>${esc(p.name)}</b><small>${e ? `${esc(noteOf(e))} · ${esc(niceDate(e.date))}` : w('noRecords')}</small></span>${balanceLabel(bal.get(p.id) ?? 0)}</a><button class="more" data-act="more" data-id="${esc(p.id)}" aria-label="${esc(t('gaveMore', { name: p.name }))}">${icon(I.plus)}</button></li>`; }).join('')}</ul>`;
@@ -104,7 +104,7 @@ function home() {
 
 function personPage(p) {
   const list = entriesOf(p.id).sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt), b = c.balanceOf(list);
-  top.innerHTML = `<div class="bar"><a class="ib" href="#/" aria-label="${w('back')}">${icon(I.back, 'flip')}</a>${avatar(p.name)}<div class="grow"><h1>${esc(p.name)}</h1><small><bdi dir="ltr">${esc(p.phone)}</bdi>${p.phone ? '' : w('noPhone')}</small></div><button class="ib" data-act="edit-person" aria-label="${w('editPerson')}">${icon(I.edit)}</button></div>`;
+  top.innerHTML = `<div class="bar"><a class="ib" href="#/" aria-label="${w('back')}">${icon(I.back, 'flip')}</a>${avatar(p.name)}<div class="grow"><h1>${esc(p.name)}</h1><small><bdi dir="ltr">${esc(c.formatPhone(p.phone))}</bdi>${p.phone ? '' : w('noPhone')}</small></div><button class="ib" data-act="edit-person" aria-label="${w('editPerson')}">${icon(I.edit)}</button></div>`;
   let day = '';
   view.innerHTML = `<div class="due"><span>${w(b > 0 ? 'personOwes' : b < 0 ? 'youOwe' : 'nothing')}</span><strong class="${b > 0 ? 'gave' : 'got'}">${cash(b)}</strong>
     ${b > 0 ? `<button data-act="remind" data-id="${esc(p.id)}">${icon(I.chat)}${w('remindWa')}</button>` : ''}</div>
@@ -126,18 +126,20 @@ const accountTitle = a => a.type === 'link' ? t('payLink') : c.accountTitle(a);
 function accountsPage() {
   const mine = accounts();
   top.innerHTML = `<div class="bar"><a class="ib" href="#/remind" aria-label="${w('back')}">${icon(I.back, 'flip')}</a><h1>${w('accounts')}</h1></div>`;
-  view.innerHTML = `<p class="hint pad gap">${w('accountsHint')}</p><div class="accounts">${mine.map(a => `<button class="account" data-act="edit-account" data-id="${esc(a.id)}"><span class="grow"><b>${esc(accountTitle(a))}</b><bdi dir="ltr">${esc(a.number)}</bdi><small>${esc(a.name)}</small></span>${icon(I.edit)}</button>`).join('')}
+  view.innerHTML = `<p class="hint pad gap">${w('accountsHint')}</p><div class="accounts">${mine.map(a => `<button class="account" data-act="edit-account" data-id="${esc(a.id)}"><span class="grow"><b>${esc(accountTitle(a))}</b><bdi dir="ltr">${esc(isMobile(a.type) ? c.formatPhone(a.number) : a.number)}</bdi><small>${esc(a.name)}</small></span>${icon(I.edit)}</button>`).join('')}
     <button class="primary" data-act="add-account">${icon(I.plus)}${w('addAccount')}</button></div>`;
 }
+const isMobile = type => type !== 'bank' && type !== 'link';
 function accountForm(a) {
   const form = openForm(t(a ? 'editAccount' : 'addAccount'), `<div class="kinds" role="radiogroup" aria-label="${w('accounts')}">${Object.keys(c.accountTypes).map(k => `<label><input type="radio" name="type" value="${k}"${k === (a?.type ?? 'jazzcash') ? ' checked' : ''}><span>${esc(typeName(k))}</span></label>`).join('')}</div>
     <label id="bank">${w('bankName')}<input name="bank" maxlength="40" autocomplete="off" placeholder="HBL, Meezan, UBL…" value="${esc(a?.bank)}"></label>
-    <label><span id="number-label"></span><input name="number" dir="ltr" maxlength="300" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(a?.number)}"></label>
+    <label id="mobile">${w('mobileAccount')}${mobileInput('mobile', a && isMobile(a.type) ? a.number : '')}</label>
+    <label id="number"><span id="number-label"></span><input name="number" dir="ltr" maxlength="300" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(a && !isMobile(a.type) ? a.number : '')}"></label>
     <label>${w('accountName')}<input name="name" maxlength="60" autocomplete="off" value="${esc(a?.name)}"><small>${w('accountNameHint')}</small></label>
     ${a ? `<button type="button" class="plain danger" data-act="delete-account" data-id="${esc(a.id)}">${w('delAccount')}</button>` : ''}`, async f => {
-    const number = c.cleanAccount(f.type, f.number), bank = f.type === 'bank' ? f.bank.trim() : '', name = f.name.trim(), mine = accounts();
+    const number = c.cleanAccount(f.type, isMobile(f.type) ? fullPhone(f.mobile) : f.number), bank = f.type === 'bank' ? f.bank.trim() : '', name = f.name.trim(), mine = accounts();
     if (f.type === 'bank' && !bank) return t('eBank');
-    if (!number) return f.type === 'link' ? t('eLink') : t('eAccount');
+    if (!number) return t(f.type === 'link' ? 'eLink' : f.type === 'bank' ? 'eAccount' : 'ePhone');
     if (!name) return t('eName');
     if (mine.some(x => x.id !== a?.id && x.type === f.type && x.number === number)) return t('eAccountSame');
     const row = { id: a?.id ?? crypto.randomUUID(), type: f.type, bank, number, name };
@@ -148,9 +150,11 @@ function accountForm(a) {
   const show = () => {
     const type = el.type.value;
     $('#bank').hidden = type !== 'bank';
-    $('#number-label').textContent = type === 'link' ? t('payLink') : type === 'bank' ? t('bankAccount') : t('mobileAccount');
-    el.number.inputMode = type === 'link' ? 'url' : type === 'bank' || type === 'nayapay' ? 'text' : 'tel';
-    el.number.placeholder = type === 'link' ? 'https://' : type === 'bank' ? 'PK00 ABCD 0000 0000 0000 0000' : '0300 1234567';
+    $('#mobile').hidden = !isMobile(type);
+    $('#number').hidden = isMobile(type);
+    $('#number-label').textContent = t(type === 'link' ? 'payLink' : 'bankAccount');
+    el.number.inputMode = type === 'link' ? 'url' : 'text';
+    el.number.placeholder = type === 'link' ? 'https://' : 'PK00 ABCD 0000 0000 0000 0000';
   };
   form.addEventListener('change', show);
   show();
@@ -163,7 +167,6 @@ function settingsPage() {
     <label>${w('shop')}<input name="shop" maxlength="60" value="${esc(settings.shop)}"><small>${w('shopHint')}</small></label>
     <label>${w('msgLang')}<select name="language">${['roman', 'urdu', 'english'].map(k => `<option value="${k}" ${settings.language === k ? 'selected' : ''}>${languages[k]}</option>`).join('')}</select></label>
     <label>${w('currency')}<input name="currency" maxlength="6" required value="${esc(settings.currency)}"></label>
-    <label>${w('country')}<input name="countryCode" inputmode="numeric" pattern="[1-9][0-9]{0,2}" required value="${esc(settings.countryCode)}"></label>
     <button class="primary">${w('save')}</button></form>
     <div class="card"><h2>${w('backup')}</h2><p class="hint">${w('backupHint')}</p><div class="pair"><button data-act="export">${w('backupSave')}</button><button data-act="import">${w('backupOpen')}</button></div><input type="file" id="file" accept=".json,application/json" hidden></div>`;
 }
@@ -205,10 +208,14 @@ function openForm(title, html, onSave) {
   dialog.scrollTop = 0;
   return form;
 }
-const amountField = (label, value = '', full = 0, choice = '') => `<div class="money"><label for="amount">${esc(label)}</label>${choice}<span class="moneybox"><i>${esc(settings.currency)}</i><input class="amount-input" id="amount" name="amount" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(value)}"></span></div>
+const amountField = (label, value = '', full = 0, choice = '') => `<div class="money"><label for="amount">${esc(label)}</label>${choice}<span class="moneybox"><i>${esc(settings.currency)}</i><input class="amount-input" id="amount" name="amount" inputmode="decimal" data-live="amount" autocomplete="off" placeholder="0" value="${esc(c.typeAmount(value) ?? value)}"></span></div>
   <div class="chips center">${[100, 500, 1000].map(n => `<button type="button" class="chip" data-act="plus" dir="ltr" data-id="${n}">+${n.toLocaleString('en-US')}</button>`).join('')}${full > 0 ? `<button type="button" class="chip" data-act="full" data-id="${full / 100}">${w('full')}</button>` : ''}</div>`;
+// +92 is fixed. The user writes the 10 digits after it.
+const mobileInput = (name, value = '') => { const v = c.typeMobile(c.mobileDigits(value) ?? ''); return `<span class="phonebox"><i>+92</i><input name="${name}" type="tel" data-live="mobile" dir="ltr" autocomplete="off" placeholder="333 3333333" value="${v}"><em>${v.replace(' ', '').length}/10</em></span>`; };
+const fullPhone = typed => typed.trim() ? `+92${typed.replace(/\D/g, '')}` : '';
+const isOther = phone => Boolean(phone && !c.mobileDigits(phone)); // Written before +92 was fixed.
 const nameAndPhone = p => `<label>${w('name')}<input name="name" maxlength="80" autocomplete="off" value="${esc(p?.name)}"></label>
-  <label>${w('phone')}<input name="phone" type="tel" dir="ltr" autocomplete="off" placeholder="0300 1234567" value="${esc(p?.phone)}"><small>${w('phoneHint')}</small></label>`;
+  <label>${w('phone')}${mobileInput('phone', p?.phone)}<small>${isOther(p?.phone) ? esc(t('oldNumber', { phone: p.phone })) : w('phoneHint')}</small></label>`;
 const contactButton = () => native ? `<button type="button" class="contact" data-act="contact">${icon(I.book)}<span class="grow"><b>${w('contacts')}</b><small>${w('contactsHint')}</small></span>${icon(I.go, 'flip')}</button>` : '';
 
 // People already in the khata with this number, or whose name starts the same way.
@@ -220,11 +227,18 @@ function samePeople(name, phone) {
 function editForm(p) {
   const form = openForm(t('editPerson'), `${contactButton()}${nameAndPhone(p)}<button type="button" class="plain danger" data-act="delete-person" data-id="${esc(p.id)}">${w('del')}</button>`, async f => {
     if (!f.name.trim()) return t('eName');
-    if (f.phone.trim() && !c.normalizePhone(f.phone, settings.countryCode)) return t('ePhone');
-    await commit({ people: [{ ...p, name: f.name.trim(), phone: f.phone.trim(), updatedAt: Date.now() }] });
+    const typed = fullPhone(f.phone), phone = !typed && isOther(p.phone) ? p.phone : typed;
+    if (typed && !c.mobileDigits(typed)) return t('ePhone');
+    await commit({ people: [{ ...p, name: f.name.trim(), phone, updatedAt: Date.now() }] });
     say(t('saved'));
   });
-  picked = (name, phone) => { form.elements.name.value = name; form.elements.phone.value = phone; };
+  picked = (name, phone) => fillContact(form, name, phone);
+}
+function fillContact(form, name, phone) {
+  form.elements.name.value = name;
+  form.elements.phone.value = c.mobileDigits(phone) ?? '';
+  form.elements.phone.dispatchEvent(new Event('input', { bubbles: true }));
+  form.querySelector('.error').textContent = c.mobileDigits(phone) ? '' : t('eContact');
 }
 
 // 'gave': they took from you, so they must pay. 'got': you took from them, so you must pay.
@@ -234,10 +248,10 @@ function addForm() {
   let warned = '';
   const form = openForm(t('addPerson'), `<div id="face">${avatar('', 'xl')}</div>${contactButton()}<div id="same"></div>${nameAndPhone()}${amountField(t('amount'), '', 0, whoTook())}
     <label>${w('what')}<input name="note" maxlength="120" autocomplete="off" placeholder="${w('whatGave')}"></label>`, async f => {
-    const name = f.name.trim(), phone = f.phone.trim(), now = Date.now(), d = c.normalizePhone(phone, settings.countryCode);
+    const name = f.name.trim(), phone = fullPhone(f.phone), now = Date.now(), d = c.normalizePhone(phone, settings.countryCode);
     if (!name) return t('eName');
-    if (phone && !d) return t('ePhone');
-    const amount = f.amount.trim() && !/^0+$/.test(f.amount.trim()) ? c.parseAmount(f.amount) : 0;
+    if (phone && !c.mobileDigits(phone)) return t('ePhone');
+    const amount = f.amount.trim() && !/^[0,]+$/.test(f.amount.trim()) ? c.parseAmount(f.amount) : 0;
     if (amount === null) return t('eAmount');
     if (d && warned !== d && livePeople().some(p => c.normalizePhone(p.phone, settings.countryCode) === d)) { warned = d; dialog.scrollTop = 0; return t('eSame'); }
     const id = crypto.randomUUID();
@@ -248,7 +262,7 @@ function addForm() {
   const el = form.elements;
   const refresh = () => {
     $('#face').innerHTML = avatar(el.name.value, 'xl');
-    const bal = balances(), same = samePeople(el.name.value, el.phone.value);
+    const bal = balances(), same = samePeople(el.name.value, fullPhone(el.phone.value));
     $('#same').innerHTML = same.length ? `<small>${w('already')}</small>${same.map(p => `<button type="button" class="contact" data-act="same" data-id="${esc(p.id)}">${avatar(p.name)}<b class="grow">${esc(p.name)}</b>${balanceLabel(bal.get(p.id) ?? 0)}</button>`).join('')}` : '';
   };
   form.addEventListener('input', refresh);
@@ -256,7 +270,7 @@ function addForm() {
     const d = c.normalizePhone(phone, settings.countryCode), old = d && livePeople().find(p => c.normalizePhone(p.phone, settings.countryCode) === d);
     // The friend is already here: go directly to the new amount.
     if (old) return entryForm(old.id, el.type.value, null, el.amount.value, el.note.value);
-    el.name.value = name; el.phone.value = phone; refresh(); el.amount.focus();
+    fillContact(form, name, phone); (c.mobileDigits(phone) ? el.amount : el.phone).focus();
   };
 }
 
@@ -366,6 +380,24 @@ function currentPerson() {
   return page === 'p' ? person(decodeURIComponent(id)) : undefined;
 }
 
+// Adds commas and spaces while the user types, and keeps the cursor at the same digit.
+document.addEventListener('input', ev => {
+  const el = ev.target, kind = el.dataset?.live;
+  if (!kind) return;
+  const digits = s => s.replace(/[^\d.]/g, '').length;
+  const text = (kind === 'mobile' ? c.typeMobile : c.typeAmount)(el.value), after = el.value.length - (el.selectionStart ?? el.value.length);
+  let right = digits(el.value.slice(el.value.length - after));
+  const shown = text ?? el.dataset.last ?? el.defaultValue; // Too many digits: keep the number as it was.
+  if (shown !== el.value) {
+    el.value = shown;
+    let at = shown.length;
+    while (right > 0 && at > 0) if (/[\d.]/.test(shown[--at])) right--;
+    while (at > 0 && at < shown.length && /[, ]/.test(shown[at - 1])) at--;
+    if (document.activeElement === el) el.setSelectionRange(at, at);
+  }
+  el.dataset.last = shown;
+  if (kind === 'mobile') el.nextElementSibling.textContent = `${digits(shown)}/10`;
+}, true);
 document.addEventListener('click', ev => {
   const b = ev.target.closest('[data-act]');
   if (b) run(() => actions[b.dataset.act](b.dataset.id));
@@ -381,7 +413,7 @@ document.addEventListener('submit', ev => {
   ev.preventDefault();
   const f = Object.fromEntries(new FormData(ev.target));
   run(async () => {
-    await saveSettings({ shop: f.shop.trim(), language: f.language, currency: f.currency.trim() || 'Rs', countryCode: f.countryCode });
+    await saveSettings({ shop: f.shop.trim(), language: f.language, currency: f.currency.trim() || 'Rs' });
     say(t('saved'));
   });
 });

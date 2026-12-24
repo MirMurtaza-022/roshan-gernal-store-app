@@ -50,14 +50,14 @@ def edits():
         if found: return found
         time.sleep(2)
     raise AssertionError('no text field on screen')
-def field(i, text):
+def field(i, text, shows=None):
     # The page moves while the keyboard opens, so a tap can miss. Check the text and try again.
     for _ in range(5):
         press(edits()[i]); time.sleep(1)
         now = edits()
         if now[i].get('focused') != 'true': continue
         sh(f"input text '{text}'")
-        wait_text(lambda: edits()[i].get('text'), text)
+        wait_text(lambda: edits()[i].get('text'), shows or text)
         return
     raise AssertionError(f'field {i} did not get focus')
 def settle():
@@ -81,12 +81,12 @@ def field_is_clear():
         if used and save and used[0][3] <= save[0][1] and used[0][3] - used[0][1] > 60: return
         time.sleep(1)
     raise AssertionError(f'Save covers the field: {used} {save}')
-def next_field(text):
+def next_field(text, shows=None):
     sh('input keyevent ENTER'); time.sleep(1.2)
     now = [n for n in edits() if n.get('focused') == 'true']
     assert now, 'Enter did not go to the next field'
     sh(f"input text '{text}'")
-    wait_text(lambda: next((n.get('text') for n in edits() if n.get('focused') == 'true'), None), text)
+    wait_text(lambda: next((n.get('text') for n in edits() if n.get('focused') == 'true'), None), shows or text)
 def launch(): sh(f'am start -n {PKG}/.MainActivity')
 def allow():
     # The notification question can ignore an early tap. Tap until it is gone.

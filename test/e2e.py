@@ -15,11 +15,11 @@ def main():
 
     step('write a person who took 1,000')
     tap('^Add person$'); time.sleep(1); shot('02-form')
-    field(0, 'Ali'); next_field('03001234567'); next_field('1000'); field_is_clear(); shot('03-form-keyboard')
+    field(0, 'Ali'); next_field('03001234567', '300 1234567'); next_field('1000', '1,000'); field_is_clear(); shot('03-form-keyboard')
     tap('^Save$'); allow(); find('Rs 1,000')
 
     step('get 300')
-    tap('^I got$'); time.sleep(1); field(0, '300'); find('Rs 700'); shot('04-got'); tap('^Save$'); find('Remind on WhatsApp'); find('Rs 700'); shot('05-person')
+    tap('^I got$'); time.sleep(1); field(0, '300'); find('Rs 700'); shot('04-got'); tap('^Save$'); find('Remind on WhatsApp'); find('Rs 700'); find(r'\+92 300 1234567'); shot('05-person')
 
     step('records stay after the app is killed')
     sh(f'am force-stop {PKG}'); launch(); find('^Give more to Ali$'); find('Rs 700')
@@ -34,7 +34,7 @@ def main():
         assert time.time() < end, 'keyboard is not open'
         time.sleep(1)
     fields = [n.get('text') for n in edits()]
-    assert fields[0] == 'Hamid' and fields[1].replace(' ', '') == '+923111234567', fields
+    assert fields[0] == 'Hamid' and fields[1] == '311 1234567', fields
     field_is_clear(); sh("input text '1000'"); time.sleep(1); field_is_clear(); shot('08-contact-form'); tap('^Save$'); find('^Hamid$'); find('Rs 1,000')
     sh('input keyevent BACK'); find('Rs 2,200'); shot('09-home')
 
@@ -49,14 +49,16 @@ def main():
 
     step('add a JazzCash account for online payment')
     tap_to('^Reminders$', '^Payment accounts'); tap_to('^Payment accounts', '^Add account$'); tap_to('^Add account$', '^Account mobile number')
-    find('^Easypaisa$'); field(0, '03451112223'); next_field('Mir'); field_is_clear(); shot('10b-account-form'); tap('^Save$')
-    find('03451112223'); time.sleep(1); shot('10c-accounts'); sh('input keyevent BACK'); find('^Message$')
+    find('^Easypaisa$'); field(0, '034511122', '345 11122'); tap('^Save$'); find('^Write all 10 digits')
+    field(0, '239999', '345 1112223'); next_field('Mir'); field_is_clear(); shot('10b-account-form'); tap('^Save$')
+    find(r'\+92 345 1112223'); time.sleep(1); shot('10c-accounts'); sh('input keyevent BACK'); find('^Message$')
 
     step('WhatsApp gets the correct number and message')
     sh('logcat -c'); find('^Message$'); tap('^Send$'); time.sleep(2)
     log = sh('logcat -d -s WAStub:I'); print(log)
     assert '923001234567|Assalam o Alaikum Ali, Roshan Gernal Store' in log and 'Rs 1,200' in log
     assert 'JazzCash: 03451112223 (Mir)' in log
+    assert 'https://roshan-gernal-store-app.vercel.app/jazzcash#n=03451112223&h=Mir&s=Roshan+Gernal+Store&l=r&a=1200 ' in log
     find('WhatsApp opened'); shot('11-reminders')
     sh('input keyevent BACK'); find('You will get')
 

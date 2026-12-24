@@ -16,24 +16,28 @@ jobs:
           printf '%s' "$KEYSTORE_B64" | base64 -d > "$KEYSTORE"; printf '%s\n' "$KEY_PASS" > "$KEYSTORE_PASS_FILE"
           bash android/build.sh
           rm "$KEYSTORE" "$KEYSTORE_PASS_FILE"
-      - name: Build the WhatsApp stand-in for tests
+      - name: Build the WhatsApp and payment app stand-ins for tests
         run: |
           export J="$JAVA_HOME_17_X64/bin" BT="$ANDROID_HOME/build-tools/35.0.0" JAR="$ANDROID_HOME/platforms/android-35/android.jar"
-          cd test/whatsapp-stub && mkdir out
-          "$BT/aapt2" link -I "$JAR" --manifest AndroidManifest.xml --min-sdk-version 26 --target-sdk-version 34 -o out/s.apk
-          "$J/javac" --release 11 -cp "$JAR" -d out src/Stub.java
-          "$BT/d8" --min-api 26 --lib "$JAR" --output out $(find out -name '*.class')
-          "$J/jar" uf out/s.apk -C out classes.dex
-          "$BT/zipalign" -f 4 out/s.apk out/a.apk
-          "$J/keytool" -genkeypair -keystore out/t.jks -storepass testtest -alias t -keyalg RSA -dname CN=test
-          "$BT/apksigner" sign --ks out/t.jks --ks-pass pass:testtest --out ../../download/stub.apk out/a.apk
+          "$J/keytool" -genkeypair -keystore "$RUNNER_TEMP/t.jks" -storepass testtest -alias t -keyalg RSA -dname CN=test
+          make_stub() (
+            cd "test/$1" && mkdir out
+            "$BT/aapt2" link -I "$JAR" --manifest AndroidManifest.xml --min-sdk-version 26 --target-sdk-version 34 -o out/s.apk
+            "$J/javac" --release 11 -cp "$JAR" -d out src/Stub.java
+            "$BT/d8" --min-api 26 --lib "$JAR" --output out $(find out -name '*.class')
+            "$J/jar" uf out/s.apk -C out classes.dex
+            "$BT/zipalign" -f 4 out/s.apk out/a.apk
+            "$BT/apksigner" sign --ks "$RUNNER_TEMP/t.jks" --ks-pass pass:testtest --out "../../download/$2" out/a.apk
+          )
+          make_stub whatsapp-stub stub.apk
+          make_stub pay-stub pay-stub.apk
       - uses: actions/upload-artifact@v4
         with: { name: apk, path: download/*.apk, if-no-files-found: error }
   phone-test:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    strategy: { fail-fast: false, matrix: { api: [33, 34, 35], test: [e2e, startup, upgrade] } }
+    strategy: { fail-fast: false, matrix: { api: [33, 34, 35], test: [e2e, startup, upgrade, pay] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4

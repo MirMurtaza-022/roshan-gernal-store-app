@@ -45,7 +45,32 @@ test('payment accounts', () => {
   assert.deepEqual(c.validAccounts([a, b, null, { ...a, number: '5' }, { ...b, bank: '' }]), [a, b]);
   assert.deepEqual(c.validAccounts(undefined), []);
   assert.equal(c.paymentText([], 'roman'), '');
-  for (const lang of ['english', 'roman', 'urdu']) assert.match(c.paymentText([a, b], lang), /\nJazzCash: 03001234567 \(Mir\)\nHBL: 123456789012 \(Mir\)\n/);
+  for (const language of ['english', 'roman', 'urdu']) {
+    const text = c.paymentText([a, b, { id: '3', type: 'link', bank: '', number: 'https://p.example.com/x', name: 'Shop' }], { amount: 120050, shop: 'A & B', language, currency: 'Rs' });
+    assert.match(text, /\nJazzCash: 03001234567 \(Mir\)\nhttps:\S+\/jazzcash#\S+a=1200\.5\n\nHBL: 123456789012 \(Mir\)\nhttps:\S+\/bank#\S+\n\nShop\nhttps:\/\/p\.example\.com\/x\n/);
+  }
+});
+test('payment link keeps all details', () => {
+  for (const [type, number, bank] of [['jazzcash', '03001234567', ''], ['raast', '03001234567', ''], ['bank', 'PK36SCBL0000001123456702', 'Bank & Co']]) for (const name of ['Mir (Shop) & #1', 'میر']) {
+    const link = c.payLink({ type, number, bank, name }, { amount: 125050, shop: "Ali's", language: 'urdu', currency: '₨' }), u = new URL(link);
+    assert.match(link, /^[\w:/.#%&=+*-]+\d$/);
+    assert.equal(u.search, '');
+    assert.deepEqual(c.readPayLink(u.pathname, u.hash), { type, number, bank, name, amount: 125050, shop: "Ali's", language: 'urdu', currency: '₨' });
+  }
+  for (const [p, h] of [['/jazzcash', ''], ['/jazzcash', '#n=0300123456&h=A&a=5'], ['/jazzcash', '#n=03001234567&h=A&a=0'], ['/bank', '#n=123456789012&h=A&a=5'], ['/link', '#n=https://x.pk&h=A&a=5'], ['/toString', '#n=03001234567&h=A&a=5']]) assert.equal(c.readPayLink(p, h), null, p + h);
+});
+test('typing a mobile number', () => {
+  for (const [typed, shown] of [['', ''], ['3', '3'], ['3333', '333 3'], ['3333333333', '333 3333333'], ['03333333333', '333 3333333'], ['+92 333 3333333', '333 3333333'], ['0092 333-3333333', '333 3333333'], ['۳۳۳۳', '333 3'], ['33333333334', null], ['033333333334', null]]) assert.equal(c.typeMobile(typed), shown, typed);
+  assert.equal(c.mobileDigits('+923333333333'), '3333333333');
+  for (const bad of ['+92333333333', '+9233333333333', '+924333333333', '+14155550100', '']) assert.equal(c.mobileDigits(bad), null, bad);
+  assert.equal(c.formatPhone('0300 1234567'), '+92 300 1234567');
+  assert.equal(c.formatPhone('+14155550100'), '+14155550100');
+});
+test('typing an amount', () => {
+  for (const [typed, shown] of [['', ''], ['500', '500'], ['5000', '5,000'], ['1,0000', '10,000'], ['1234567.5', '1,234,567.5'], ['5000.', '5,000.'], ['.5', '0.5'], ['000', '000'], ['0500', '0,500'], ['0', '0'], ['۵۰۰۰', '5,000'], ['12345678901', null], ['1.234', null]]) {
+    assert.equal(c.typeAmount(typed), shown, typed);
+    if (c.parseAmount(shown ?? '')) assert.equal(c.parseAmount(shown), c.parseAmount(typed.replace(/^\./, '0.')), typed);
+  }
 });
 test('backup check', () => {
   assert.equal(c.validBackup({ app: 'roshan-gernal-store', people: [], entries: [] }), true);

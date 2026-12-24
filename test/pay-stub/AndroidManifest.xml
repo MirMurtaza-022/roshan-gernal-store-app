@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.nayapay.app">
+  <application android:label="NayaPay stub"><activity android:name="test.pay.stub.Stub" android:exported="true">
+    <intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="https" android:host="www.nayapay.com" android:pathPrefix="/inapp/"/></intent-filter>
+  </activity></application>
+</manifest>
