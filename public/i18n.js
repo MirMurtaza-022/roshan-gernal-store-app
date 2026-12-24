@@ -68,6 +68,7 @@ const words = {
   message: ['Message', 'پیغام', 'Paigham'],
   msgHint: ['WhatsApp opens with the message ready. You tap send.', 'واٹس ایپ تیار پیغام کے ساتھ کھلے گا۔ آپ صرف بھیجیں دبائیں۔', 'WhatsApp tayyar paigham ke sath khulega. Aap sirf send dabayein.'],
   editMessage: ['Edit message', 'پیغام بدلیں', 'Paigham badlein'],
+  editMessageHint: ['Write your own WhatsApp text', 'واٹس ایپ کا اپنا پیغام لکھیں', 'WhatsApp ka apna paigham likhein'],
   msgAdd: ['The app writes these for each customer. Tap to add:', 'ایپ ہر گاہک کے لیے یہ خود لکھتی ہے۔ شامل کرنے کے لیے دبائیں:', 'App har gahak ke liye yeh khud likhti hai. Shamil karne ke liye dabayein:'],
   msgName: ['Customer name', 'گاہک کا نام', 'Gahak ka naam'],
   msgPreview: ['The customer sees this', 'گاہک یہ دیکھے گا', 'Gahak yeh dekhega'],

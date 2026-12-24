@@ -70,14 +70,14 @@ def main():
     sh('input keyevent BACK'); find('You will get')
 
     step('the user edits the message, and WhatsApp gets the new text')
-    tap_to('^Reminders$', '^Edit message$'); tap_to('^Edit message$', '^The customer sees this$')
+    tap_to('^Reminders$', '^Edit message'); tap_to('^Edit message', '^The customer sees this$')
     tap(r'^\+ Shop name$'); time.sleep(1); sh("input text '%sCall%s0300.%sThank%syou'"); time.sleep(2); field_is_clear(); shot('11b-message')
     tap('^Save$'); find('Roshan Gernal Store Call 0300. Thank you'); shot('11c-message-saved')
     sh('logcat -c'); tap('^Send again$'); time.sleep(2)
     log = sh('logcat -d -s WAStub:I'); print(log)
     assert '923001234567|Assalam o Alaikum Ali, ' in log and 'Roshan Gernal Store Call 0300. Thank you' in log and 'Rs 1,200' in log
     assert 'JazzCash: 03451112223 (Mir)' in log
-    find('^Edit message$'); sh('input keyevent BACK'); find('You will get')
+    find('^Edit message'); sh('input keyevent BACK'); find('You will get')
 
     step('save a backup, erase the app, restore')
     tap('^Settings$'); find('^Shop name'); sh('input swipe 500 1500 500 300'); time.sleep(1); tap('^Save backup$')
