@@ -9,6 +9,7 @@ import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.provider.ContactsContract.CommonDataKinds.Phone;
 import android.view.inputmethod.InputMethodManager;
 import android.webkit.*;
@@ -22,7 +23,7 @@ import org.json.JSONObject;
 public class MainActivity extends Activity {
     // Google reserves this host for files inside an app. It never goes to the internet.
     private static final String HOST = "appassets.androidplatform.net";
-    private static final int SAVE = 1, OPEN = 2, CONTACT = 4;
+    private static final int SAVE = 1, OPEN = 2, CONTACT = 4, ALLOW_UPDATE = 5;
     private WebView web;
     private String pendingBackup, pendingContact;
     private ValueCallback<Uri[]> fileCallback;
@@ -36,6 +37,7 @@ public class MainActivity extends Activity {
         s.setDomStorageEnabled(true);
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
+        s.setBlockNetworkLoads(true); // The screens never use the internet. Only Updater does.
         web.addJavascriptInterface(new Bridge(), "Android");
         web.setWebViewClient(new WebViewClient() {
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
@@ -55,6 +57,7 @@ public class MainActivity extends Activity {
                 return true;
             }
         });
+        Updater.screen = this;
         web.loadUrl("https://" + HOST + "/index.html" + (getIntent().getBooleanExtra("remind", false) ? "#/remind" : ""));
         ReminderReceiver.schedule(this);
     }
@@ -84,6 +87,9 @@ public class MainActivity extends Activity {
     @Override protected void onActivityResult(int code, int result, Intent data) {
         Uri uri = result == RESULT_OK && data != null ? data.getData() : null;
         if (code == CONTACT && uri != null) readContact(uri);
+        if (code == ALLOW_UPDATE) {
+            if (getPackageManager().canRequestPackageInstalls()) Updater.start(this); else js("appUpdateState('permission',0)");
+        }
         if (code == OPEN && fileCallback != null) {
             fileCallback.onReceiveValue(uri == null ? null : new Uri[]{uri});
             fileCallback = null;
@@ -130,7 +136,13 @@ public class MainActivity extends Activity {
         }, 250);
     }
 
-    @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
+    void js(String code) { runOnUiThread(() -> { if (!isDestroyed()) web.evaluateJavascript(code, null); }); }
+
+    @Override protected void onDestroy() {
+        if (Updater.screen == this) Updater.screen = null;
+        web.destroy();
+        super.onDestroy();
+    }
 
     private boolean open(String url) {
         try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); return true; }
@@ -156,6 +168,21 @@ public class MainActivity extends Activity {
                     startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                             .setType("application/json").putExtra(Intent.EXTRA_TITLE, name), SAVE);
                 } catch (ActivityNotFoundException e) { web.evaluateJavascript("appSaved(false)", null); }
+            });
+        }
+        @JavascriptInterface public int versionCode() { return info().versionCode; }
+        @JavascriptInterface public String versionName() { return info().versionName; }
+        private android.content.pm.PackageInfo info() {
+            try { return getPackageManager().getPackageInfo(getPackageName(), 0); }
+            catch (PackageManager.NameNotFoundException e) { throw new IllegalStateException(e); }
+        }
+        @JavascriptInterface public void checkUpdate() { Updater.check(getApplicationContext()); }
+        /** The first time, Android wants the user to allow this app to install its updates. */
+        @JavascriptInterface public void startUpdate() {
+            runOnUiThread(() -> {
+                if (getPackageManager().canRequestPackageInstalls()) { Updater.start(MainActivity.this); return; }
+                try { startActivityForResult(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())), ALLOW_UPDATE); }
+                catch (ActivityNotFoundException e) { js("appUpdateState('failed',0)"); }
             });
         }
         /** The month-end notification uses this number and text. */

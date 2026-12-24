@@ -72,6 +72,16 @@ test('typing an amount', () => {
     if (c.parseAmount(shown ?? '')) assert.equal(c.parseAmount(shown), c.parseAmount(typed.replace(/^\./, '0.')), typed);
   }
 });
+test('update list', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const text = await readFile(new URL('../download/update.json', import.meta.url), 'utf8'), build = await readFile(new URL('../android/build.sh', import.meta.url), 'utf8');
+  const all = c.newReleases(text, 0), [, code, version] = build.match(/^VERSION_CODE=(\d+) VERSION_NAME=(\S+)/m);
+  assert.deepEqual([all[0].code, all[0].version], [Number(code), version]);
+  for (const r of all) for (const l of ['english', 'urdu', 'roman']) assert.equal(r.new[l].length, r.new.english.length);
+  assert.deepEqual(c.newReleases(text, Number(code)), []);
+  assert.deepEqual(c.newReleases(text, 5).map(r => r.version), ['2.4']);
+  for (const bad of [null, '', '<html>', '{}', '{"releases":[null,{"code":"9"},{"code":99,"version":"9","new":{}}]}']) assert.deepEqual(c.newReleases(bad, 0), []);
+});
 test('backup check', () => {
   assert.equal(c.validBackup({ app: 'roshan-gernal-store', people: [], entries: [] }), true);
   assert.equal(c.validBackup({ app: 'roshan-gernal-store', people: [], entries: [{ id: 'x', amount: '5' }] }), false);

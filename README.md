@@ -8,4 +8,4 @@ Android credit book. Records stay on the phone and the app works without interne
 - `npm test`: checks money, phone number, reminder and backup logic.
 
 The signing key is not in this repository. Every update must use the same key, or phones refuse the update.
-For each update, increase `VERSION_CODE` in `android/build.sh`.
+For each update, increase `VERSION_CODE` in `android/build.sh` and add the version at the top of `download/update.json`. Installed apps read that list and show an update message.

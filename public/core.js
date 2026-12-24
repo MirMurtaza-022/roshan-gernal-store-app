@@ -130,6 +130,14 @@ export function whatsappLink(phone, text, { mobile = false, online = true } = {}
   return mobile && !online ? `whatsapp://send?phone=${phone}&text=${q}` : `https://wa.me/${phone}?text=${q}`;
 }
 
+// The versions that are newer than this app, newest first. The list comes from the internet, so check each part.
+export function newReleases(text, installed) {
+  let list;
+  try { list = JSON.parse(text)?.releases; } catch { return []; }
+  const texts = x => Array.isArray(x) && x.length > 0 && x.every(s => typeof s === 'string');
+  return Array.isArray(list) ? list.filter(r => Number.isInteger(r?.code) && r.code > installed && typeof r.version === 'string' && texts(r.new?.english)).sort((a, b) => b.code - a.code) : [];
+}
+
 export function validBackup(data) {
   const date = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
   return data?.app === 'roshan-gernal-store' && Array.isArray(data.people) && Array.isArray(data.entries)

@@ -66,7 +66,7 @@ const icon = (d, cls = '') => `<svg class="ico ${cls}" viewBox="0 0 24 24" aria-
 const I = {
   back: 'M19 12H5M11 6l-6 6 6 6', search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M16 16l4.5 4.5', plus: 'M12 5v14M5 12h14', edit: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
   addUser: 'M10 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M3 20c0-4 3-6 7-6 1.500 0 2.800.3 4 .9M18 14v6M15 17h6', book: 'M6 3h12v18H6zM3 8h3M3 12h3M3 16h3M12 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4M9 17c0-2 1-3 3-3s3 1 3 3',
-  wallet: 'M4 6h13v3M4 6v13h16V9H4M16 14h.01', go: 'M9 6l6 6-6 6', bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4', chat: 'M4 20l1.500-4A8 8 0 1 1 9 19z',
+  down: 'M12 4v11M7 11l5 5 5-5M5 20h14', wallet: 'M4 6h13v3M4 6v13h16V9H4M16 14h.01', go: 'M9 6l6 6-6 6', bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4', chat: 'M4 20l1.500-4A8 8 0 1 1 9 19z',
 };
 const hue = s => [...s].reduce((h, ch) => (h * 31 + ch.codePointAt(0)) % 6, 0);
 const initials = name => { const p = name.trim().split(/\s+/).filter(Boolean); return p.length ? [...p[0]][0] + (p.length > 1 && /^[\x00-\x7f]+$/.test(name) ? [...p.at(-1)][0] : '') : '?'; };
@@ -96,7 +96,8 @@ function home() {
   const pay = live.reduce((s, b) => s + Math.max(-b, 0), 0);
   top.innerHTML = `<h1>${esc(settings.shop || 'Roshan Gernal Store')}</h1>
     <div class="totals"><div><span>${w('willGet')}</span><strong>${cash(live.reduce((s, b) => s + Math.max(b, 0), 0))}</strong></div><div><span>${w('mustPayTotal')}</span><strong>${cash(pay)}</strong></div></div>`;
-  view.innerHTML = `${waiting ? `<a class="notice" href="#/remind">${icon(I.bell)}<span>${esc(t('banner', { n: waiting }))}</span></a>` : ''}
+  const news = releases()[0];
+  view.innerHTML = `${news ? `<button class="notice update" data-act="see-update">${icon(I.down)}<span class="grow">${esc(t('update', { v: news.version }))}<small>${w('updateSee')}</small></span>${icon(I.go, 'flip')}</button>` : ''}${waiting ? `<a class="notice" href="#/remind">${icon(I.bell)}<span>${esc(t('banner', { n: waiting }))}</span></a>` : ''}
     ${live.length ? `<div class="search">${icon(I.search)}<input id="search" type="search" placeholder="${w('find')}" aria-label="${w('find')}" value="${esc(query)}"></div>
     <div class="chips">${Object.keys(filters).map(f => `<button class="chip" data-act="filter" data-id="${f}" aria-pressed="${filter === f}">${w(f)}</button>`).join('')}</div>` : ''}
     <div id="people">${peopleList()}</div><button class="fab" data-act="add-person" aria-label="${w('addPerson')}">${icon(I.addUser)}</button>`;
@@ -168,7 +169,7 @@ function settingsPage() {
     <label>${w('msgLang')}<select name="language">${['roman', 'urdu', 'english'].map(k => `<option value="${k}" ${settings.language === k ? 'selected' : ''}>${languages[k]}</option>`).join('')}</select></label>
     <label>${w('currency')}<input name="currency" maxlength="6" required value="${esc(settings.currency)}"></label>
     <button class="primary">${w('save')}</button></form>
-    <div class="card"><h2>${w('backup')}</h2><p class="hint">${w('backupHint')}</p><div class="pair"><button data-act="export">${w('backupSave')}</button><button data-act="import">${w('backupOpen')}</button></div><input type="file" id="file" accept=".json,application/json" hidden></div>`;
+    <div class="card"><h2>${w('backup')}</h2><p class="hint">${w('backupHint')}</p><div class="pair"><button data-act="export">${w('backupSave')}</button><button data-act="import">${w('backupOpen')}</button></div><input type="file" id="file" accept=".json,application/json" hidden></div>${native?.versionName ? `<div class="card"><p class="hint" id="version">${esc(t('version', { v: native.versionName() }))}</p><button data-act="check-update">${w('updateCheck')}</button></div>` : ''}`;
 }
 
 function render() {
@@ -182,9 +183,9 @@ function render() {
 }
 const toNewest = () => scrollTo(0, document.body.classList.contains('person') ? document.body.scrollHeight : 0);
 
-// Opens a full-screen form. onSave returns an error text, or nothing when all is saved.
-function openForm(title, html, onSave) {
-  dialog.innerHTML = `<form novalidate><div class="formtop"><button type="button" class="ib" data-act="close" aria-label="${w('cancel')}">${icon(I.back, 'flip')}</button><h2>${esc(title)}</h2></div><div class="fields">${html}</div><div class="formend"><p class="error" role="alert"></p><button class="primary">${w('save')}</button></div></form>`;
+// Opens a full-screen form. onSave returns an error text, false to stay open, or nothing when all is saved.
+function openForm(title, html, onSave, button = t('save')) {
+  dialog.innerHTML = `<form novalidate><div class="formtop"><button type="button" class="ib" data-act="close" aria-label="${w('cancel')}">${icon(I.back, 'flip')}</button><h2>${esc(title)}</h2></div><div class="fields">${html}</div><div class="formend"><p class="error" role="alert"></p><button class="primary">${esc(button)}</button></div></form>`;
   const form = dialog.querySelector('form');
   let busy = false;
   form.onsubmit = async ev => {
@@ -193,7 +194,7 @@ function openForm(title, html, onSave) {
     busy = true;
     try {
       const error = await onSave(Object.fromEntries(new FormData(form)));
-      if (error) form.querySelector('.error').textContent = error; else dialog.close();
+      if (error) form.querySelector('.error').textContent = error; else if (error !== false) dialog.close();
     } catch (err) { console.error(err); form.querySelector('.error').textContent = t('notSaved'); }
     busy = false;
   };
@@ -310,6 +311,30 @@ async function remind(id) {
   await commit({ people: [{ ...p, remindedOn: c.isoDate(new Date()), updatedAt: Date.now() }] });
 }
 
+// The app keeps the last list of versions, so the message also shows without internet.
+let askedByUser = false, checkedAt = 0;
+const releases = () => native?.versionCode ? c.newReleases(localStorage.getItem('releases'), native.versionCode()) : [];
+function checkUpdate(byUser = false) {
+  if (!native?.checkUpdate) return;
+  askedByUser = byUser; checkedAt = Date.now();
+  native.checkUpdate();
+}
+function updateForm() {
+  const news = releases();
+  if (!news.length) return say(t('updateNone'));
+  openForm(t('update', { v: news[0].version }), `${news.map(r => `<div><h2>${esc(t('version', { v: r.version }))}</h2><ul class="news">${(r.new[settings.appLanguage] ?? r.new.english).map(s => `<li>${esc(s)}</li>`).join('')}</ul></div>`).join('')}<p class="hint">${w('updateHint')}</p><p id="progress" role="status"></p>`, async () => { native.startUpdate(); return false; }, t('updateNow'));
+}
+window.appUpdate = list => {
+  if (list) localStorage.setItem('releases', list);
+  if (askedByUser) { askedByUser = false; if (!list) say(t('updateOffline')); else if (!dialog.open) updateForm(); }
+  // Do not disturb the search or typed settings.
+  if (list && !dialog.open && !query && !/^#\/(p|remind|settings|accounts)/.test(location.hash)) render();
+};
+window.appUpdateState = (state, n) => {
+  const text = t({ progress: 'updating', confirm: 'updateConfirm', permission: 'updateAllow', cancelled: 'updateCancelled' }[state] ?? 'updateFail', { n }), place = $('#progress');
+  if (place) { place.textContent = text; place.scrollIntoView({ block: 'nearest' }); } else if (state !== 'progress') say(text);
+};
+
 function exportBackup() {
   const text = JSON.stringify({ app: 'roshan-gernal-store', version: 1, people, entries, settings }), name = `roshan-gernal-store-${c.isoDate(new Date())}.json`;
   if (native) return native.saveBackup(name, text);
@@ -365,6 +390,8 @@ const actions = {
     location.hash = '#/';
     say(`${t('deleted')}: ${p.name}`, () => commit({ people: [{ ...p, updatedAt: Date.now() }] }));
   },
+  'see-update': updateForm,
+  'check-update': () => checkUpdate(true),
   'add-account': () => accountForm(),
   'edit-account': id => accountForm(accounts().find(a => a.id === id)),
   'delete-account': async id => {
@@ -423,7 +450,7 @@ const showField = () => { if (dialog.open && dialog.contains(document.activeElem
 addEventListener('resize', () => requestAnimationFrame(showField));
 dialog.addEventListener('focusin', () => requestAnimationFrame(showField));
 // Refresh when the app comes back: the date can be different now. Keep typed text on Settings.
-document.addEventListener('visibilitychange', () => { if (!document.hidden && !location.hash.startsWith('#/settings')) render(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (!location.hash.startsWith('#/settings')) render(); if (Date.now() - checkedAt > 6 * 3600e3) checkUpdate(); });
 onOtherTab(() => run(async () => { await reload(); if (!location.hash.startsWith('#/settings')) render(); }));
 // Called by the Android app.
 window.appBack = () => {
@@ -440,6 +467,7 @@ try {
   render();
   toNewest();
   navigator.storage?.persist?.();
+  checkUpdate();
 } catch (err) {
   console.error(err);
   view.innerHTML = `<p class="empty">${w('cantOpen')}</p>`;

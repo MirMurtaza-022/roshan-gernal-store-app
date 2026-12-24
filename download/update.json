@@ -1,0 +1,10 @@
+{ "releases": [
+  { "code": 6, "version": "2.4", "new": {
+    "english": ["The app tells you when a new version is ready, and shows what is new."],
+    "urdu": ["نیا ورژن آنے پر ایپ آپ کو بتائے گی اور دکھائے گی کہ نیا کیا ہے۔"],
+    "roman": ["Naya version aane par app aap ko batayegi aur dikhayegi ke naya kya hai."] } },
+  { "code": 5, "version": "2.3", "new": {
+    "english": ["Phone numbers are +92 and 10 digits.", "Commas show while you write an amount.", "Customers can tap a link in the reminder to pay online."],
+    "urdu": ["فون نمبر +92 اور 10 ہندسوں کا ہے۔", "رقم لکھتے وقت کوما خود آتے ہیں۔", "گاہک یاد دہانی کا لنک دبا کر آن لائن ادائیگی کر سکتے ہیں۔"],
+    "roman": ["Phone number +92 aur 10 digits ka hai.", "Raqam likhte waqt comma khud aate hain.", "Gahak yaad dehani ka link daba kar online pay kar sakte hain."] } }
+] }

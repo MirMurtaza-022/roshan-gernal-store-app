@@ -31,13 +31,21 @@ jobs:
           )
           make_stub whatsapp-stub stub.apk
           make_stub pay-stub pay-stub.apk
+      - name: Build an old copy and sign the new app with a test key, for the update test
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64" KEYSTORE="$RUNNER_TEMP/t.jks" KEYSTORE_PASS_FILE="$RUNNER_TEMP/t.pass"
+          echo testtest > "$KEYSTORE_PASS_FILE"
+          before=$(sha256sum download/roshan-gernal-store.apk)
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks "$KEYSTORE" --ks-pass "file:$KEYSTORE_PASS_FILE" --out download/update-new.apk download/roshan-gernal-store.apk
+          TEST_SITE=http://localhost:4173 bash android/build.sh
+          test "$before" = "$(sha256sum download/roshan-gernal-store.apk)"
       - uses: actions/upload-artifact@v4
         with: { name: apk, path: download/*.apk, if-no-files-found: error }
   phone-test:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    strategy: { fail-fast: false, matrix: { api: [33, 34, 35], test: [e2e, startup, upgrade, pay] } }
+    strategy: { fail-fast: false, matrix: { api: [33, 34, 35], test: [e2e, startup, upgrade, pay, update] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4

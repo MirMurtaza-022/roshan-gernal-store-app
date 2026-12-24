@@ -1,0 +1,5 @@
+<resources>
+  <!-- Where the app looks for updates. The update test builds a copy with its own local address. -->
+  <string name="update_site">https://roshan-gernal-store-app.vercel.app</string>
+  <bool name="cleartext">false</bool>
+</resources>
