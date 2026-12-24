@@ -11,18 +11,19 @@ const apps = {
 const words = {
   english: { lang: 'en', pay: 'Pay', open: 'Copy number and open {app}', number: 'Copy number', amount: 'Copy amount', copied: 'Copied', failed: 'Not copied. Hold the number to copy it.',
     steps: ['Tap the green button.', 'In the app, choose “Send money” and paste the number.', 'Write {amount} and tap Send.'], own: ['Tap “Copy number”.', 'Open your bank app or wallet and paste the number.', 'Write {amount} and tap Send.'],
-    check: 'Before you send, make sure that the app shows this name: {name}', store: 'If a store page opens, tap “Open” there.', after: 'After you pay, send the screenshot to the shop on WhatsApp.', bad: 'This link is not complete. Use the account number in the WhatsApp message, or ask the shop.' },
+    check: 'Before you send, make sure that the app shows this name: {name}', store: 'The app did not open? Tap here, then tap “Open” in the store.', after: 'After you pay, send the screenshot to the shop on WhatsApp.', bad: 'This link is not complete. Use the account number in the WhatsApp message, or ask the shop.' },
   roman: { lang: 'ur-Latn', pay: 'Pay karein:', open: 'Number copy karein aur {app} kholein', number: 'Number copy karein', amount: 'Raqam copy karein', copied: 'Copy ho gaya', failed: 'Copy nahin hua. Number ko daba kar copy karein.',
     steps: ['Green button dabayein.', 'App mein “Send money” chunein aur number paste karein.', '{amount} likhein aur Send dabayein.'], own: ['“Number copy karein” dabayein.', 'Apni bank app ya wallet kholein aur number paste karein.', '{amount} likhein aur Send dabayein.'],
-    check: 'Bhejne se pehle dekhein ke app mein yeh naam ho: {name}', store: 'Agar store ka page khule to wahan “Open” dabayein.', after: 'Pay karne ke baad screenshot dukan ko WhatsApp par bhej dein.', bad: 'Yeh link poora nahin hai. WhatsApp paigham wala account number istemal karein, ya dukan se poochein.' },
+    check: 'Bhejne se pehle dekhein ke app mein yeh naam ho: {name}', store: 'App nahin khuli? Yahan dabayein, phir store mein “Open” dabayein.', after: 'Pay karne ke baad screenshot dukan ko WhatsApp par bhej dein.', bad: 'Yeh link poora nahin hai. WhatsApp paigham wala account number istemal karein, ya dukan se poochein.' },
   urdu: { lang: 'ur', pay: 'ادائیگی کریں:', open: 'نمبر کاپی کریں اور {app} کھولیں', number: 'نمبر کاپی کریں', amount: 'رقم کاپی کریں', copied: 'کاپی ہو گیا', failed: 'کاپی نہیں ہوا۔ نمبر کو دبا کر کاپی کریں۔',
     steps: ['سبز بٹن دبائیں۔', 'ایپ میں ”Send money“ چنیں اور نمبر پیسٹ کریں۔', '{amount} لکھیں اور Send دبائیں۔'], own: ['”نمبر کاپی کریں“ دبائیں۔', 'اپنی بینک ایپ یا والٹ کھولیں اور نمبر پیسٹ کریں۔', '{amount} لکھیں اور Send دبائیں۔'],
-    check: 'بھیجنے سے پہلے دیکھیں کہ ایپ میں یہ نام ہو: {name}', store: 'اگر اسٹور کا صفحہ کھلے تو وہاں ”Open“ دبائیں۔', after: 'ادائیگی کے بعد اسکرین شاٹ دکان کو واٹس ایپ پر بھیج دیں۔', bad: 'یہ لنک مکمل نہیں ہے۔ واٹس ایپ پیغام والا اکاؤنٹ نمبر استعمال کریں، یا دکان سے پوچھیں۔' },
+    check: 'بھیجنے سے پہلے دیکھیں کہ ایپ میں یہ نام ہو: {name}', store: 'ایپ نہیں کھلی؟ یہاں دبائیں، پھر اسٹور میں ”Open“ دبائیں۔', after: 'ادائیگی کے بعد اسکرین شاٹ دکان کو واٹس ایپ پر بھیج دیں۔', bad: 'یہ لنک مکمل نہیں ہے۔ واٹس ایپ پیغام والا اکاؤنٹ نمبر استعمال کریں، یا دکان سے پوچھیں۔' },
 };
 const iphone = /iPhone|iPad|iPod/.test(navigator.userAgent), android = /Android/.test(navigator.userAgent);
+const storeAddress = a => iphone ? `https://apps.apple.com/pk/app/id${a.ios}` : `https://play.google.com/store/apps/details?id=${a.android}`;
 function appAddress(a) {
-  const store = `https://play.google.com/store/apps/details?id=${a.android}`;
-  if (iphone) return a.iosOpens ? `https://${a.at}` : `https://apps.apple.com/pk/app/id${a.ios}`;
+  const store = storeAddress(a);
+  if (iphone) return a.iosOpens ? `https://${a.at}` : store;
   // Android opens the app if it accepts this address. If not, the store page opens, which has an Open button.
   return android ? `intent://${a.at}#Intent;scheme=https;package=${a.android};S.browser_fallback_url=${encodeURIComponent(store)};end` : store;
 }
@@ -55,7 +56,7 @@ function show() {
     make('div', { className: 'box' },
       make('div', { className: 'card' }, make('b', {}, title), make('bdi', { dir: 'ltr' }, p.number), make('span', { dir: 'auto' }, p.name)),
       ...(app ? [make('button', { type: 'button', className: 'primary', onclick: async () => { say(await copy(p.number) ? x.copied : x.failed); location.href = appAddress(app); } }, fill(x.open)),
-        ...(app.iosOpens && iphone ? [] : [make('p', { className: 'hint' }, x.store)]),
+        make('a', { className: 'store', href: storeAddress(app) }, x.store),
         make('div', { className: 'pair' }, copyButton(x.number, p.number), copyButton(x.amount, plain))]
         : [copyButton(x.number, p.number, 'primary'), copyButton(x.amount, plain)]),
       make('p', { className: 'warn' }, fill(x.check)),

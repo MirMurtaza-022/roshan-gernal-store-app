@@ -17,6 +17,16 @@ def see(pattern, timeout=90):
         assert time.time() < end, f'not on screen: {pattern}'
         time.sleep(.5)
 
+def see_store(name):
+    end = time.time() + 75
+    while True:
+        screen = ' '.join(label(n) for n in nodes()) + sh('dumpsys activity activities | grep -i ResumedActivity', False)
+        if 'play.google.com' in screen or 'com.android.vending' in screen: return shot(f'pay-store-{name}')
+        if time.time() > end:
+            print(screen[:900]); print(sh('logcat -d -t 400 | grep -iE "intent|vending|play.google|cr_UrlHandler|cr_External" | tail -40', False))
+            raise AssertionError(f'the store page did not open: {name}')
+        time.sleep(2)
+
 def main():
     server = subprocess.Popen(['node', 'server.js'])
     try:
@@ -36,10 +46,8 @@ def main():
         assert 'https://www.nayapay.com/inapp/home|03451112223' in log
 
         step('without the app, the store page opens')
-        open_page('jazzcash'); press(see('^Number copy karein aur JazzCash')); time.sleep(8); shot('pay-store')
-        screen = ' '.join(label(n) for n in nodes()) + sh('dumpsys activity activities | grep -iE "ResumedActivity|dat=" | head', False)
-        print(screen[:1500])
-        assert 'play.google.com' in screen or 'com.android.vending' in screen
+        open_page('jazzcash'); time.sleep(3); press(see('^Number copy karein aur JazzCash')); see_store('button')
+        open_page('easypaisa'); time.sleep(3); press(see('^App nahin khuli')); see_store('link')
 
         step('a damaged link gives clear help')
         sh("am start -a android.intent.action.VIEW -d 'http://localhost:4173/jazzcash#n=0345' com.android.chrome"); see('^This link is not complete')

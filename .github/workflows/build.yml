@@ -1,5 +1,5 @@
 name: Build and test app
-on: { push: { branches: [main, 'feature/**'] }, workflow_dispatch: {} }
+on: { push: { branches: [main, 'feature/**'] }, workflow_dispatch: { inputs: { tests: { description: 'Phone tests to run, as a JSON list', default: '["pay"]' } } } }
 permissions: { contents: read }
 jobs:
   build:
@@ -45,7 +45,7 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    strategy: { fail-fast: false, matrix: { api: [33, 34, 35], test: [e2e, startup, upgrade, pay, update] } }
+    strategy: { fail-fast: false, matrix: { api: [33, 34, 35], test: "${{ fromJSON(inputs.tests || '[\"e2e\",\"startup\",\"upgrade\",\"pay\",\"update\"]') }}" } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
