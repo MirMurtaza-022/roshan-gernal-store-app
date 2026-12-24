@@ -347,7 +347,7 @@ async function remind(id) {
 }
 
 // The app keeps the last list of versions, so the message also shows without internet.
-let askedByUser = false, checkedAt = 0;
+let askedByUser = false, checkedAt = 0, retries = 0;
 const releases = () => native?.versionCode ? c.newReleases(localStorage.getItem('releases'), native.versionCode()) : [];
 function checkUpdate(byUser = false) {
   if (!native?.checkUpdate) return;
@@ -360,6 +360,8 @@ function updateForm() {
   openForm(t('update', { v: news[0].version }), `${news.map(r => `<div><h2>${esc(t('version', { v: r.version }))}</h2><ul class="news">${(r.new[settings.appLanguage] ?? r.new.english).map(s => `<li>${esc(s)}</li>`).join('')}</ul></div>`).join('')}<p class="hint">${w('updateHint')}</p><p id="progress" role="status"></p>`, async () => { native.startUpdate(); return false; }, t('updateNow'));
 }
 window.appUpdate = list => {
+  // Slow internet: try again soon, and also when the user comes back to the app.
+  if (list) retries = 0; else { checkedAt = 0; if (!askedByUser && retries < 3) setTimeout(() => { if (!document.hidden && !checkedAt) checkUpdate(); }, 10000 * 2 ** retries++); }
   if (list) localStorage.setItem('releases', list);
   if (askedByUser) { askedByUser = false; if (!list) say(t('updateOffline')); else if (!dialog.open) updateForm(); }
   // Do not disturb the search or typed settings.

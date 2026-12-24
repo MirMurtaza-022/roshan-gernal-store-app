@@ -17,14 +17,18 @@ def see(pattern, timeout=90):
         assert time.time() < end, f'not on screen: {pattern}'
         time.sleep(.5)
 
+problems = []
 def see_store(name):
+    time.sleep(1); shot(f'pay-tap-{name}')
     end = time.time() + 75
     while True:
         screen = ' '.join(label(n) for n in nodes()) + sh('dumpsys activity activities | grep -i ResumedActivity', False)
         if 'play.google.com' in screen or 'com.android.vending' in screen: return shot(f'pay-store-{name}')
         if time.time() > end:
-            print(screen[:900]); print(sh('logcat -d -t 400 | grep -iE "intent|vending|play.google|cr_UrlHandler|cr_External" | tail -40', False))
-            raise AssertionError(f'the store page did not open: {name}')
+            shot(f'pay-store-{name}'); adb('forward', 'tcp:9222', 'localabstract:chrome_devtools_remote')
+            print(screen[:600]); print(subprocess.run('curl -s -m 10 localhost:9222/json | grep -E "url|title"', shell=True, capture_output=True, text=True).stdout)
+            print(sh('logcat -d | grep -E " (cr_|chromium|ActivityTaskManager: START)" | tail -30', False))
+            return problems.append(name)
         time.sleep(2)
 
 def main():
@@ -48,6 +52,7 @@ def main():
         step('without the app, the store page opens')
         open_page('jazzcash'); time.sleep(3); press(see('^Number copy karein aur JazzCash')); see_store('button')
         open_page('easypaisa'); time.sleep(3); press(see('^App nahin khuli')); see_store('link')
+        assert not problems, f'the store page did not open: {problems}'
 
         step('a damaged link gives clear help')
         sh("am start -a android.intent.action.VIEW -d 'http://localhost:4173/jazzcash#n=0345' com.android.chrome"); see('^This link is not complete')

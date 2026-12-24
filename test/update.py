@@ -1,5 +1,5 @@
 """An old copy of the app finds the new version, shows what is new, downloads it and installs it. Records must stay."""
-import json, shutil
+import json, shutil, urllib.request
 from phone import *
 NEW = json.load(open('download/update.json', encoding='utf8'))['releases'][0]
 
@@ -20,9 +20,12 @@ def main():
 
     server = subprocess.Popen(['node', 'server.js'])
     try:
-        adb('reverse', 'tcp:4173', 'tcp:4173'); time.sleep(2)
+        adb('reverse', 'tcp:4173', 'tcp:4173')
+        for _ in range(20):
+            try: urllib.request.urlopen('http://localhost:4173/update.json', timeout=5); break
+            except OSError: time.sleep(1)
         step('the message shows the new version and what is new')
-        launch(); find(f"^New update: version {re.escape(NEW['version'])}"); shot('update-1-home')
+        launch(); find(f"^New update: version {re.escape(NEW['version'])}", 60); shot('update-1-home')
         open_update(); find('^' + re.escape(NEW['new']['english'][0])); shot('update-2-new')
 
         step('the user allows and installs the update')

@@ -123,4 +123,4 @@ def run(main):
         assert not stops, f'our app stopped responding: {stops}'
         print('ALL PASSED')
     except BaseException:
-        shot('failure'); print(sh('logcat -d -t 150 -s chromium:* AndroidRuntime:E Khata:*', False)); raise
+        shot('failure'); print(sh('logcat -d -s chromium:* AndroidRuntime:E Khata:* | tail -60', False)); raise

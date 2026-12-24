@@ -33,13 +33,18 @@ const main = document.querySelector('#pay'), toast = document.querySelector('#to
 const make = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 let timer;
 function say(text) { clearTimeout(timer); toast.textContent = text; timer = setTimeout(() => { toast.textContent = ''; }, 3500); }
-async function copy(text) {
-  try { await navigator.clipboard.writeText(text); return true; } catch { /* old browser */ }
-  const box = make('textarea', { value: text, readOnly: true });
-  document.body.append(box); box.select();
-  const ok = document.execCommand('copy');
+// Copies at once, so that the link to the app can open in the same tap.
+function copyNow(text) {
+  const box = make('textarea', { value: text, readOnly: true, className: 'copy' });
+  document.body.append(box); box.select(); box.setSelectionRange(0, text.length);
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch { /* not allowed */ }
   box.remove();
   return ok;
+}
+async function copy(text) {
+  if (copyNow(text)) return true;
+  try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
 }
 
 function show() {
@@ -55,7 +60,7 @@ function show() {
     make('header', {}, make('p', {}, `${x.pay} ${p.shop || p.name}`), make('h1', {}, make('bdi', { dir: 'ltr' }, money))),
     make('div', { className: 'box' },
       make('div', { className: 'card' }, make('b', {}, title), make('bdi', { dir: 'ltr' }, p.number), make('span', { dir: 'auto' }, p.name)),
-      ...(app ? [make('button', { type: 'button', className: 'primary', onclick: async () => { say(await copy(p.number) ? x.copied : x.failed); location.href = appAddress(app); } }, fill(x.open)),
+      ...(app ? [make('a', { className: 'button primary', href: appAddress(app), onclick: () => { copy(p.number).then(ok => say(ok ? x.copied : x.failed)); } }, fill(x.open)),
         make('a', { className: 'store', href: storeAddress(app) }, x.store),
         make('div', { className: 'pair' }, copyButton(x.number, p.number), copyButton(x.amount, plain))]
         : [copyButton(x.number, p.number, 'primary'), copyButton(x.amount, plain)]),
