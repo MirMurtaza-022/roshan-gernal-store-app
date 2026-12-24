@@ -8,7 +8,7 @@ const top = $('#top'), view = $('#view'), dialog = $('#dialog'), toast = $('#toa
 const native = window.Android; // Present only inside the Android app.
 const mobile = /Android|iPhone|iPad/i.test(navigator.userAgent);
 const defaults = { id: 'main', shop: 'Roshan Gernal Store', currency: 'Rs', countryCode: '92', language: 'roman', appLanguage: 'english', updatedAt: 0 };
-let people = [], entries = [], settings = defaults, query = '', filter = 'all', picked, toastTimer;
+let people = [], entries = [], settings = defaults, query = '', filter = 'all', selected = null, only = null, picked, toastTimer;
 
 async function reload() {
   const d = await loadAll();
@@ -48,7 +48,7 @@ const messageFor = (p, bal) => c.buildMessage(c.templates[settings.language] ?? 
 const accounts = () => c.validAccounts(settings.accounts);
 const wasReminded = (p, w) => Boolean(p.remindedOn && p.remindedOn >= w.since);
 
-function say(text, undo) {
+function say(text, undo, time = 7000) {
   clearTimeout(toastTimer);
   toast.textContent = text;
   if (undo) {
@@ -56,7 +56,7 @@ function say(text, undo) {
     b.onclick = () => { toast.textContent = ''; run(undo); };
     toast.append(b);
   }
-  toastTimer = setTimeout(() => { toast.textContent = ''; }, undo ? 7000 : 3500);
+  toastTimer = setTimeout(() => { toast.textContent = ''; }, undo ? time : 3500);
 }
 async function run(fn) {
   try { await fn(); } catch (err) { console.error(err); say(t('notSaved')); }
@@ -66,7 +66,7 @@ const icon = (d, cls = '') => `<svg class="ico ${cls}" viewBox="0 0 24 24" aria-
 const I = {
   back: 'M19 12H5M11 6l-6 6 6 6', search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M16 16l4.5 4.5', plus: 'M12 5v14M5 12h14', edit: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
   addUser: 'M10 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M3 20c0-4 3-6 7-6 1.500 0 2.800.3 4 .9M18 14v6M15 17h6', book: 'M6 3h12v18H6zM3 8h3M3 12h3M3 16h3M12 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4M9 17c0-2 1-3 3-3s3 1 3 3',
-  down: 'M12 4v11M7 11l5 5 5-5M5 20h14', wallet: 'M4 6h13v3M4 6v13h16V9H4M16 14h.01', go: 'M9 6l6 6-6 6', bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4', chat: 'M4 20l1.500-4A8 8 0 1 1 9 19z',
+  check: 'M5 12.500l4.500 4.500L19 7.500', close: 'M6 6l12 12M18 6L6 18', bin: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v5M14 11v5', down: 'M12 4v11M7 11l5 5 5-5M5 20h14', wallet: 'M4 6h13v3M4 6v13h16V9H4M16 14h.01', go: 'M9 6l6 6-6 6', bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4', chat: 'M4 20l1.500-4A8 8 0 1 1 9 19z',
 };
 const hue = s => [...s].reduce((h, ch) => (h * 31 + ch.codePointAt(0)) % 6, 0);
 const initials = name => { const p = name.trim().split(/\s+/).filter(Boolean); return p.length ? [...p[0]][0] + (p.length > 1 && /^[\x00-\x7f]+$/.test(name) ? [...p.at(-1)][0] : '') : '?'; };
@@ -81,26 +81,58 @@ function balanceLabel(b) {
 }
 
 const filters = { all: () => true, fGet: b => b > 0, fPay: b => b < 0, clear: b => b === 0 };
-function peopleList() {
-  const bal = balances(), q = query.trim().toLowerCase(), numbers = p => { const f = c.formatPhone(p.phone); return `${p.phone} ${f} ${f.replace('+92 ', '0')} ${f.replace(/^\+92 /, '0').replace(' ', '')}`; }, last = new Map(livePeople().map(p => [p.id, lastOf(p.id)]));
+const lastOfAll = () => new Map(livePeople().map(p => [p.id, lastOf(p.id)]));
+// The people that the search and the filter show, newest first.
+function shownPeople(bal, last) {
+  const q = query.trim().toLowerCase(), numbers = p => { const f = c.formatPhone(p.phone); return `${p.phone} ${f} ${f.replace('+92 ', '0')} ${f.replace(/^\+92 /, '0').replace(' ', '')}`; };
   const recent = p => Math.max(last.get(p.id)?.createdAt ?? 0, p.createdAt ?? 0);
-  const found = livePeople().filter(p => `${p.name} ${numbers(p)}`.toLowerCase().includes(q) && filters[filter](bal.get(p.id) ?? 0)).sort((a, b) => recent(b) - recent(a));
+  return livePeople().filter(p => `${p.name} ${numbers(p)}`.toLowerCase().includes(q) && filters[filter](bal.get(p.id) ?? 0)).sort((a, b) => recent(b) - recent(a));
+}
+function peopleList() {
+  const bal = balances(), last = lastOfAll(), found = shownPeople(bal, last);
   if (!livePeople().length) return `<div class="empty"><b>${w('empty')}</b><p>${w('emptyHint')}</p><p>${w('appLang')}</p><div class="chips center">${Object.entries(languages).map(([k, v]) => `<button class="chip" data-act="language" data-id="${k}" aria-pressed="${settings.appLanguage === k}">${v}</button>`).join('')}</div></div>`;
   if (!found.length) return `<p class="empty">${w('noFound')}</p>`;
-  return `<ul class="people">${found.map(p => { const e = last.get(p.id); return `<li><a class="row" href="#/p/${encodeURIComponent(p.id)}">${avatar(p.name)}<span class="grow"><b>${esc(p.name)}</b><small>${e ? `${esc(noteOf(e))} · ${esc(niceDate(e.date))}` : w('noRecords')}</small></span>${balanceLabel(bal.get(p.id) ?? 0)}</a><button class="more" data-act="more" data-id="${esc(p.id)}" aria-label="${esc(t('gaveMore', { name: p.name }))}">${icon(I.plus)}</button></li>`; }).join('')}</ul>`;
+  return `<ul class="people">${found.map(p => { const e = last.get(p.id); const on = selected?.has(p.id), body = `${on ? `<span class="av on">${icon(I.check)}</span>` : avatar(p.name)}<span class="grow"><b>${esc(p.name)}</b><small>${e ? `${esc(noteOf(e))} · ${esc(niceDate(e.date))}` : w('noRecords')}</small></span>${balanceLabel(bal.get(p.id) ?? 0)}`; return selected ? `<li class="${on ? 'on' : ''}"><button class="row pick" role="checkbox" aria-checked="${on}" data-act="pick" data-id="${esc(p.id)}">${body}</button></li>` : `<li><a class="row" data-person="${esc(p.id)}" href="#/p/${encodeURIComponent(p.id)}">${body}</a><button class="more" data-act="more" data-id="${esc(p.id)}" aria-label="${esc(t('gaveMore', { name: p.name }))}">${icon(I.plus)}</button></li>`; }).join('')}</ul>`;
 }
 
 function home() {
   const bal = balances(), live = livePeople().map(p => bal.get(p.id) ?? 0), win = c.reminderWindow(new Date());
   const waiting = win.due ? livePeople().filter(p => (bal.get(p.id) ?? 0) > 0 && !wasReminded(p, win)).length : 0;
   const pay = live.reduce((s, b) => s + Math.max(-b, 0), 0);
-  top.innerHTML = `<h1>${esc(settings.shop || 'Roshan Gernal Store')}</h1>
+  top.innerHTML = selected ? `<div class="bar"><button class="ib" data-act="select-end" aria-label="${w('cancel')}">${icon(I.close)}</button><h1 class="grow" role="status">${esc(t('nSelected', { n: selected.size }))}</h1><button class="headbtn" data-act="select-all">${w('selectAll')}</button></div>` : `<div class="bar"><h1 class="grow">${esc(settings.shop || 'Roshan Gernal Store')}</h1>${live.length ? `<button class="headbtn" data-act="select">${icon(I.check)}${w('select')}</button>` : ''}</div>
     <div class="totals"><div><span>${w('willGet')}</span><strong>${cash(live.reduce((s, b) => s + Math.max(b, 0), 0))}</strong></div><div><span>${w('mustPayTotal')}</span><strong>${cash(pay)}</strong></div></div>`;
   const news = releases()[0];
-  view.innerHTML = `${news ? `<button class="notice update" data-act="see-update">${icon(I.down)}<span class="grow">${esc(t('update', { v: news.version }))}<small>${w('updateSee')}</small></span>${icon(I.go, 'flip')}</button>` : ''}${waiting ? `<a class="notice" href="#/remind">${icon(I.bell)}<span>${esc(t('banner', { n: waiting }))}</span></a>` : ''}
+  view.innerHTML = `${news && !selected ? `<button class="notice update" data-act="see-update">${icon(I.down)}<span class="grow">${esc(t('update', { v: news.version }))}<small>${w('updateSee')}</small></span>${icon(I.go, 'flip')}</button>` : ''}${waiting && !selected ? `<a class="notice" href="#/remind">${icon(I.bell)}<span>${esc(t('banner', { n: waiting }))}</span></a>` : ''}
     ${live.length ? `<div class="search">${icon(I.search)}<input id="search" type="search" placeholder="${w('find')}" aria-label="${w('find')}" value="${esc(query)}"></div>
     <div class="chips">${Object.keys(filters).map(f => `<button class="chip" data-act="filter" data-id="${f}" aria-pressed="${filter === f}">${w(f)}</button>`).join('')}</div>` : ''}
-    <div id="people">${peopleList()}</div><button class="fab" data-act="add-person" aria-label="${w('addPerson')}">${icon(I.addUser)}</button>`;
+    <div id="people">${peopleList()}</div>${selected ? selectBar(bal) : `<button class="fab" data-act="add-person" aria-label="${w('addPerson')}">${icon(I.addUser)}</button>`}`;
+}
+
+// What the user can do with the selected people.
+const selectBar = bal => {
+  const owe = [...selected].some(id => (bal.get(id) ?? 0) > 0);
+  return `<div class="actions three"><button data-act="select-remind"${owe ? '' : ' disabled'}>${icon(I.chat)}${w('remindShort')}</button><button data-act="select-paid"${owe ? '' : ' disabled'}>${icon(I.check)}${w('paidFull')}</button><button class="danger" data-act="select-delete"${selected.size ? '' : ' disabled'}>${icon(I.bin)}${w('delShort')}</button></div>`;
+};
+// A selected person must stay visible, so that nobody is changed by surprise.
+const keepShown = () => { if (selected) { const ids = new Set(shownPeople(balances(), lastOfAll()).map(p => p.id)); selected = new Set([...selected].filter(id => ids.has(id))); } };
+const stopSelect = () => { selected = null; render(); };
+const nameList = (list, bal) => `<ul class="names">${list.map(p => `<li><b class="grow">${esc(p.name)}</b>${balanceLabel(bal.get(p.id) ?? 0)}</li>`).join('')}</ul>`;
+function deleteSelected() {
+  const list = [...selected].map(person).filter(Boolean), bal = balances(), n = list.length;
+  openForm(t('delN', { n }), `<p class="hint">${w('delNHint')}</p>${nameList(list, bal)}`, async () => {
+    selected = null;
+    await commit({ people: list.map(p => ({ ...p, deleted: true, updatedAt: Date.now() })) });
+    say(`${t('deleted')}: ${n}`, () => commit({ people: list.map(p => ({ ...p, updatedAt: Date.now() })) }), 12000);
+  }, t('delShort')).classList.add('gave');
+}
+function paidSelected() {
+  const bal = balances(), list = [...selected].map(person).filter(p => p && (bal.get(p.id) ?? 0) > 0);
+  openForm(t('paidN', { n: list.length }), `<p class="hint">${w('paidNHint')}</p>${nameList(list, bal)}<p class="total"><span>${w('total')}</span><b>${cash(list.reduce((s, p) => s + bal.get(p.id), 0))}</b></p>`, async () => {
+    const now = Date.now(), rows = list.map(p => ({ id: crypto.randomUUID(), personId: p.id, type: 'got', amount: bal.get(p.id), note: '', date: c.isoDate(new Date()), createdAt: now, updatedAt: now }));
+    selected = null;
+    await commit({ entries: rows });
+    say(t('saved'), () => commit({ entries: rows.map(e => ({ ...e, deleted: true, updatedAt: Date.now() })) }), 12000);
+  }, t('paidFull')).classList.add('got');
 }
 
 function personPage(p) {
@@ -115,10 +147,10 @@ function personPage(p) {
 
 function remindPage() {
   const win = c.reminderWindow(new Date()), bal = balances();
-  const owing = livePeople().filter(p => (bal.get(p.id) ?? 0) > 0).sort((a, b) => wasReminded(a, win) - wasReminded(b, win) || bal.get(b.id) - bal.get(a.id));
+  const owing = livePeople().filter(p => (bal.get(p.id) ?? 0) > 0 && (!only || only.has(p.id))).sort((a, b) => wasReminded(a, win) - wasReminded(b, win) || bal.get(b.id) - bal.get(a.id));
   top.innerHTML = `<h1>${w('reminders')}</h1><p>${esc(win.due ? t('dueNow') : t('nextEnd', { date: niceDate(win.next) }))}</p><strong class="big">${esc(t('nPeople', { n: owing.length }))}</strong>`;
   const mine = accounts();
-  view.innerHTML = `<a class="contact paylink" href="#/accounts">${icon(I.wallet)}<span class="grow"><b>${w('accounts')}</b><small>${mine.length ? esc([...new Set(mine.map(accountTitle))].join(', ')) : w('accountsAdd')}</small></span>${icon(I.go, 'flip')}</a>` + (owing.length ? `<p class="hint pad">${w('onlyOwing')}</p><ul class="people">${owing.map(p => { const done = wasReminded(p, win); return `<li><span class="row">${avatar(p.name)}<span class="grow"><b>${esc(p.name)}</b><small><span class="gave">${cash(bal.get(p.id))}</span>${done ? ` · ${w('opened')}` : ''}</small></span></span><button class="${done ? '' : 'primary'}" data-act="remind" data-id="${esc(p.id)}">${w(!c.normalizePhone(p.phone, settings.countryCode) ? 'addNumber' : done ? 'again' : 'send')}</button></li>`; }).join('')}</ul>
+  view.innerHTML = `<a class="contact paylink" href="#/accounts">${icon(I.wallet)}<span class="grow"><b>${w('accounts')}</b><small>${mine.length ? esc([...new Set(mine.map(accountTitle))].join(', ')) : w('accountsAdd')}</small></span>${icon(I.go, 'flip')}</a>` + (owing.length ? `<p class="hint pad">${w(only ? 'onlySelected' : 'onlyOwing')}</p>${only ? `<button class="plain" data-act="remind-all">${w('showAll')}</button>` : ''}<ul class="people">${owing.map(p => { const done = wasReminded(p, win); return `<li><span class="row">${avatar(p.name)}<span class="grow"><b>${esc(p.name)}</b><small><span class="gave">${cash(bal.get(p.id))}</span>${done ? ` · ${w('opened')}` : ''}</small></span></span><button class="${done ? '' : 'primary'}" data-act="remind" data-id="${esc(p.id)}">${w(!c.normalizePhone(p.phone, settings.countryCode) ? 'addNumber' : done ? 'again' : 'send')}</button></li>`; }).join('')}</ul>
     <div class="card"><h2>${w('message')}</h2><p class="preview" dir="auto">${esc(messageFor(owing[0], bal.get(owing[0].id)))}</p><span class="hint">${w('msgHint')}</span></div>` : `<p class="empty">${w('noOwing')}</p>`);
 }
 
@@ -176,7 +208,10 @@ function render() {
   const [, page, id] = location.hash.split('/');
   let p;
   try { p = page === 'p' && person(decodeURIComponent(id ?? '')); } catch { p = null; }
+  if (page) selected = null;
+  if (page !== 'remind') only = null;
   document.body.classList.toggle('person', Boolean(p));
+  document.body.classList.toggle('selecting', Boolean(selected));
   if (p) personPage(p); else if (page === 'remind') remindPage(); else if (page === 'accounts') accountsPage(); else if (page === 'settings') settingsPage(); else home();
   const active = page === 'remind' || page === 'accounts' ? '#/remind' : page === 'settings' ? '#/settings' : '#/';
   document.querySelectorAll('#tabs a').forEach(a => a.getAttribute('href') === active ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
@@ -374,7 +409,15 @@ const actions = {
   plus: n => setAmount(now => now + n * 100),
   full: n => setAmount(() => Math.round(n * 100)),
   contact: () => native.pickContact(),
-  filter: f => { filter = f; render(); },
+  filter: f => { filter = f; keepShown(); render(); },
+  select: () => { selected = new Set(); render(); },
+  pick: id => { if (!selected.delete(id)) selected.add(id); render(); },
+  'select-all': () => { const all = shownPeople(balances(), lastOfAll()).map(p => p.id); selected = new Set(all.every(id => selected.has(id)) ? [] : all); render(); },
+  'select-end': stopSelect,
+  'select-delete': deleteSelected,
+  'select-paid': paidSelected,
+  'select-remind': () => { only = new Set(selected); location.hash = '#/remind'; },
+  'remind-all': () => { only = null; render(); },
   language: async l => { await saveSettings({ appLanguage: l }); },
   'edit-entry': id => { const e = entries.find(x => x.id === id); entryForm(e.personId, e.type, e); },
   'delete-entry': async id => {
@@ -430,7 +473,15 @@ document.addEventListener('click', ev => {
   if (b) run(() => actions[b.dataset.act](b.dataset.id));
 });
 document.addEventListener('input', ev => {
-  if (ev.target.id === 'search') { query = ev.target.value; $('#people').innerHTML = peopleList(); }
+  if (ev.target.id === 'search') { query = ev.target.value; if (selected) { const n = selected.size; keepShown(); if (selected.size !== n) { const at = ev.target.selectionStart; render(); $('#search').focus(); $('#search').setSelectionRange(at, at); return; } } $('#people').innerHTML = peopleList(); }
+});
+// A long press on a person starts the selection.
+document.addEventListener('contextmenu', ev => {
+  const row = ev.target.closest?.('a[data-person]');
+  if (!row) return;
+  ev.preventDefault();
+  selected = new Set([row.dataset.person]);
+  render();
 });
 document.addEventListener('change', ev => {
   if (ev.target.id === 'file' && ev.target.files[0]) { const f = ev.target.files[0]; ev.target.value = ''; run(() => importBackup(f)); }
@@ -455,6 +506,7 @@ onOtherTab(() => run(async () => { await reload(); if (!location.hash.startsWith
 // Called by the Android app.
 window.appBack = () => {
   if (dialog.open) { dialog.close(); return true; }
+  if (selected) { stopSelect(); return true; }
   if (location.hash === '#/accounts') { location.hash = '#/remind'; return true; }
   if (location.hash && location.hash !== '#/') { location.hash = '#/'; return true; }
   return false;

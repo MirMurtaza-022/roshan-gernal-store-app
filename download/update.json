@@ -1,4 +1,8 @@
 { "releases": [
+  { "code": 7, "version": "2.5", "new": {
+    "english": ["Select many people at the same time: press and hold a name, or tap Select.", "Send reminders to them, mark them as paid in full, or delete them."],
+    "urdu": ["ایک ساتھ کئی لوگ منتخب کریں: نام کو دبا کر رکھیں، یا منتخب کریں دبائیں۔", "ان کو یاد دہانی بھیجیں، پوری رقم ملی لکھیں، یا حذف کریں۔"],
+    "roman": ["Ek saath kai log select karein: naam ko daba kar rakhein, ya Select karein dabayein.", "Un ko yaad dehani bhejein, poori raqam mili likhein, ya delete karein."] } },
   { "code": 6, "version": "2.4", "new": {
     "english": ["The app tells you when a new version is ready, and shows what is new."],
     "urdu": ["نیا ورژن آنے پر ایپ آپ کو بتائے گی اور دکھائے گی کہ نیا کیا ہے۔"],

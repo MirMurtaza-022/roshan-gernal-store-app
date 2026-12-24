@@ -43,6 +43,13 @@ def main():
     field(0, 'Bilal'); sh('input keyevent ENTER'); time.sleep(1.2); next_field('400'); field_is_clear(); shot('09b-you-took'); tap('^Save$'); find('^You must pay$'); find('Rs 400'); shot('09c-you-took-saved')
     sh('input keyevent BACK'); find('Rs 2,200'); find('Rs 400'); find('^Give more to Bilal$')
 
+    step('select many people, delete them and undo')
+    hold('^Hamid'); find('^1 selected$'); tap('^Bilal'); find('^2 selected$'); shot('09d-selected')
+    tap('^Delete$'); find('^Delete people: 2$'); shot('09e-delete'); tap('^Delete$'); find('^Deleted: 2'); tap('^Undo$'); find('Rs 2,200'); find('^Give more to Bilal$'); find('^Give more to Hamid$')
+    tap('^Select$'); tap('^Select all$'); find('^3 selected$'); sh('input keyevent BACK'); find('^You will get$')
+    hold('^Ali'); tap('^Remind$'); find('^Only the people that you selected'); assert not any(label(n) == 'Hamid' for n in nodes()); shot('09f-remind')
+    tap('^People$'); find('^Give more to Ali$')
+
     step('a contact who is already here opens the new amount directly')
     tap('^Add person$'); tap('^Choose from contacts'); time.sleep(2); tap('^Ali'); find('^I gave: Ali$'); shot('10-already')
     tap('^Cancel$')

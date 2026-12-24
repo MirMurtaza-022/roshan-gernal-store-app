@@ -37,6 +37,9 @@ def press(n):
     a, b, c, d = map(int, re.findall(r'-?\d+', n.get('bounds')))
     sh(f'input tap {(a + c) // 2} {(b + d) // 2}'); time.sleep(.8)
 def tap(pattern, timeout=40): press(find(pattern, timeout))
+def hold(pattern):
+    a, b, c, d = map(int, re.findall(r'-?\d+', find(pattern).get('bounds'))); x, y = (a + c) // 2, (b + d) // 2
+    sh(f'input swipe {x} {y} {x} {y} 1200'); time.sleep(1)
 def tap_to(pattern, result):
     # A message from a slow virtual phone can block a tap. Tap again only if the new screen did not open.
     for _ in range(4):

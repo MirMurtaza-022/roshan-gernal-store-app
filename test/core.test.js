@@ -79,7 +79,7 @@ test('update list', async () => {
   assert.deepEqual([all[0].code, all[0].version], [Number(code), version]);
   for (const r of all) for (const l of ['english', 'urdu', 'roman']) assert.equal(r.new[l].length, r.new.english.length);
   assert.deepEqual(c.newReleases(text, Number(code)), []);
-  assert.deepEqual(c.newReleases(text, 5).map(r => r.version), ['2.4']);
+  assert.deepEqual(c.newReleases(text, 5).map(r => r.version), ['2.5', '2.4']);
   for (const bad of [null, '', '<html>', '{}', '{"releases":[null,{"code":"9"},{"code":99,"version":"9","new":{}}]}']) assert.deepEqual(c.newReleases(bad, 0), []);
 });
 test('backup check', () => {
