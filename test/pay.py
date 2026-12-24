@@ -48,6 +48,7 @@ def main():
         sh('logcat -c'); press(see('^Number copy karein aur NayaPay')); time.sleep(5); shot('pay-app')
         log = sh('logcat -d -s PayStub:I'); print(log)
         assert 'https://www.nayapay.com/inapp/home|03451112223' in log
+        sh('input keyevent BACK'); time.sleep(4); see('Rs 1,200') # The page must not go to the store after the app opened.
 
         step('without the app, the store page opens')
         open_page('jazzcash'); time.sleep(3); press(see('^Number copy karein aur JazzCash')); see_store('button')

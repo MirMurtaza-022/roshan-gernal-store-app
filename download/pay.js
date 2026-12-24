@@ -47,6 +47,17 @@ async function copy(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
 }
 
+// Chrome can ignore a link to an app that is missing. If the page is still in front after a moment, go to the store.
+let waiting;
+const stopWaiting = () => clearTimeout(waiting);
+function storeIfNothingOpens(app) {
+  stopWaiting();
+  waiting = setTimeout(() => { if (!document.hidden && document.hasFocus()) location.href = storeAddress(app); }, 2200);
+}
+document.addEventListener('visibilitychange', stopWaiting);
+addEventListener('blur', stopWaiting);
+addEventListener('pagehide', stopWaiting);
+
 function show() {
   const p = readPayLink(location.pathname, location.hash), x = words[p?.language ?? 'english'];
   document.documentElement.lang = x.lang;
@@ -60,7 +71,7 @@ function show() {
     make('header', {}, make('p', {}, `${x.pay} ${p.shop || p.name}`), make('h1', {}, make('bdi', { dir: 'ltr' }, money))),
     make('div', { className: 'box' },
       make('div', { className: 'card' }, make('b', {}, title), make('bdi', { dir: 'ltr' }, p.number), make('span', { dir: 'auto' }, p.name)),
-      ...(app ? [make('a', { className: 'button primary', href: appAddress(app), onclick: () => { copy(p.number).then(ok => say(ok ? x.copied : x.failed)); } }, fill(x.open)),
+      ...(app ? [make('a', { className: 'button primary', href: appAddress(app), onclick: () => { storeIfNothingOpens(app); copy(p.number).then(ok => say(ok ? x.copied : x.failed)); } }, fill(x.open)),
         make('a', { className: 'store', href: storeAddress(app) }, x.store),
         make('div', { className: 'pair' }, copyButton(x.number, p.number), copyButton(x.amount, plain))]
         : [copyButton(x.number, p.number, 'primary'), copyButton(x.amount, plain)]),
