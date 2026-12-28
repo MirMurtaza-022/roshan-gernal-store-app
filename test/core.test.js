@@ -51,17 +51,13 @@ test('payment accounts', () => {
   assert.deepEqual(c.validAccounts(undefined), []);
   assert.equal(c.paymentText([], 'roman'), '');
   for (const language of ['english', 'roman', 'urdu']) {
-    const text = c.paymentText([a, b, { id: '3', type: 'link', bank: '', number: 'https://p.example.com/x', name: 'Shop' }], { amount: 120050, shop: 'A & B', language, currency: 'Rs' });
-    assert.match(text, /\nJazzCash: 03001234567 \(Mir\)\nhttps:\S+\/jazzcash#\S+a=1200\.5\n\nHBL: 123456789012 \(Mir\)\nhttps:\S+\/bank#\S+\n\nShop\nhttps:\/\/p\.example\.com\/x\n/);
+    const text = c.paymentText([a, b, { id: '3', type: 'link', bank: '', number: 'https://p.example.com/x', name: 'Shop' }], language);
+    assert.match(text, /\nJazzCash: 03001234567 \(Mir\)\nHBL: 123456789012 \(Mir\)\nShop\nhttps:\/\/p\.example\.com\/x\n/);
+    assert.doesNotMatch(text, /vercel|link/i);
   }
 });
-test('payment link keeps all details', () => {
-  for (const [type, number, bank] of [['jazzcash', '03001234567', ''], ['raast', '03001234567', ''], ['bank', 'PK36SCBL0000001123456702', 'Bank & Co']]) for (const name of ['Mir (Shop) & #1', 'میر']) {
-    const link = c.payLink({ type, number, bank, name }, { amount: 125050, shop: "Ali's", language: 'urdu', currency: '₨' }), u = new URL(link);
-    assert.match(link, /^[\w:/.#%&=+*-]+\d$/);
-    assert.equal(u.search, '');
-    assert.deepEqual(c.readPayLink(u.pathname, u.hash), { type, number, bank, name, amount: 125050, shop: "Ali's", language: 'urdu', currency: '₨' });
-  }
+test('payment links in old messages still work', () => {
+  assert.deepEqual(c.readPayLink('/bank', '#n=PK36SCBL0000001123456702&h=Mir+%26+%231&b=Bank+%26+Co&s=Ali%27s&l=u&c=%E2%82%A8&a=1250.5'), { type: 'bank', number: 'PK36SCBL0000001123456702', bank: 'Bank & Co', name: 'Mir & #1', amount: 125050, shop: "Ali's", language: 'urdu', currency: '₨' });
   for (const [p, h] of [['/jazzcash', ''], ['/jazzcash', '#n=0300123456&h=A&a=5'], ['/jazzcash', '#n=03001234567&h=A&a=0'], ['/bank', '#n=123456789012&h=A&a=5'], ['/link', '#n=https://x.pk&h=A&a=5'], ['/toString', '#n=03001234567&h=A&a=5']]) assert.equal(c.readPayLink(p, h), null, p + h);
 });
 test('typing a mobile number', () => {
@@ -84,8 +80,41 @@ test('update list', async () => {
   assert.deepEqual([all[0].code, all[0].version], [Number(code), version]);
   for (const r of all) for (const l of ['english', 'urdu', 'roman']) assert.equal(r.new[l].length, r.new.english.length);
   assert.deepEqual(c.newReleases(text, Number(code)), []);
-  assert.deepEqual(c.newReleases(text, 5).map(r => r.version), ['2.6', '2.5', '2.4']);
+  assert.deepEqual(c.newReleases(text, 5).map(r => r.version), ['2.7', '2.6', '2.5', '2.4']);
   for (const bad of [null, '', '<html>', '{}', '{"releases":[null,{"code":"9"},{"code":99,"version":"9","new":{}}]}']) assert.deepEqual(c.newReleases(bad, 0), []);
+});
+test('history of changes', () => {
+  const p = { id: 'p', name: 'Ali', phone: '' }, e = { id: 'e', personId: 'p', type: 'gave', amount: 500, note: '', date: '2026-12-29' }, old = { people: [p], entries: [e], settings: { shop: 'A' } };
+  const acts = rows => c.changes(rows, old);
+  assert.deepEqual(acts({ people: [{ ...p, id: 'q', name: 'B' }], entries: [{ ...e, id: 'f', personId: 'q' }] }), [{ act: 'addPerson', name: 'B' }, { act: 'add', name: 'B', type: 'gave', amount: 500 }]);
+  assert.deepEqual(acts({ entries: [{ ...e, amount: 100 }] }), [{ act: 'edit', name: 'Ali', type: 'gave', amount: 100, wasAmount: 500 }]);
+  assert.deepEqual(acts({ entries: [{ ...e, deleted: true }] }), [{ act: 'delete', name: 'Ali', type: 'gave', amount: 500 }]);
+  assert.deepEqual(acts({ people: [{ ...p, name: 'Alia' }] }), [{ act: 'editPerson', name: 'Alia', was: 'Ali' }]);
+  assert.deepEqual(acts({ people: [{ ...p, remindedOn: 'x' }], settings: [{ shop: 'A', appLanguage: 'urdu' }] }), []);
+  assert.deepEqual(c.changes({ people: [p] }, { ...old, people: [{ ...p, deleted: true }] }), [{ act: 'backPerson', name: 'Ali' }]);
+  assert.deepEqual(acts({ settings: [{ shop: 'B', accounts: [] }] }).map(h => h.act), ['accounts', 'settings']);
+});
+test('the database stays small', () => {
+  const day = 86400e3, now = 1000 * day, at = n => now - n * day;
+  const people = [{ id: 'live', name: 'A', updatedAt: at(400) }, { id: 'new', name: 'B', deleted: true, updatedAt: at(29) }, { id: 'old', name: 'C', deleted: true, updatedAt: at(31) }];
+  const entries = [{ id: '1', personId: 'live', updatedAt: at(400) }, { id: '2', personId: 'live', deleted: true, updatedAt: at(31) }, { id: '3', personId: 'old', updatedAt: at(50) }, { id: '4', personId: 'new', updatedAt: at(50) }];
+  const history = [{ id: 'x', at: at(91) }, ...Array.from({ length: c.maxHistory + 5 }, (_, i) => ({ id: i, at: now - i }))];
+  const r = c.tidy({ people, entries, history }, now), gone = (id, n) => ({ id, deleted: true, gone: true, updatedAt: at(n) });
+  assert.deepEqual(r.people, [gone('old', 31)]);
+  assert.deepEqual(r.entries, [gone('2', 31), gone('3', 31)]);
+  assert.equal(r.oldHistory.length, 6);
+  const next = (rows, marks) => rows.map(x => marks.find(m => m.id === x.id) ?? x), again = c.tidy({ people: next(people, r.people), entries: next(entries, r.entries), history: [] }, now);
+  assert.deepEqual(again, { people: [], entries: [], oldHistory: [] });
+});
+test('PIN rules', () => {
+  for (const p of ['0000', '7777', '1234', '4321', '7890', '0987']) assert.equal(c.weakPin(p), true, p);
+  for (const p of ['2580', '1235', '9071']) assert.equal(c.weakPin(p), false, p);
+  assert.equal(c.waitLeft({ wrong: 4, at: 0 }, 0), 0);
+  assert.equal(c.waitLeft({ wrong: 5, at: 0 }, 10e3), 20e3);
+  assert.equal(c.waitLeft({ wrong: 6, at: 0 }, 0), 60e3);
+  assert.equal(c.waitLeft({ wrong: 50, at: 0 }, 0), 3600e3);
+  assert.equal(c.waitLeft({ wrong: 5, at: 100e3 }, 0), 30e3);
+  assert.equal(c.waitLeft({ wrong: 5, at: 0 }, 31e3), 0);
 });
 test('backup check', () => {
   assert.equal(c.validBackup({ app: 'roshan-gernal-store', people: [], entries: [] }), true);
@@ -100,6 +129,6 @@ test('every text exists in all languages with the same values', async () => {
     assert.equal(row.length, 3, k);
     for (const s of row) { assert.ok(s, k); assert.equal(slots(s), slots(row[0]), k); }
   }
-  const code = await readFile(new URL('../public/app.js', import.meta.url), 'utf8');
+  const code = await readFile(new URL('../public/app.js', import.meta.url), 'utf8') + await readFile(new URL('../public/lock.js', import.meta.url), 'utf8');
   for (const [, k] of code.matchAll(/\b(?:t|w)\('(\w+)'/g)) assert.ok(allWords[k], k);
 });

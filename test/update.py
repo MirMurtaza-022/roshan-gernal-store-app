@@ -13,7 +13,7 @@ def main():
 
     step('without a connection there is no message and no error')
     launch(); find('Your khata is empty')
-    tap('^Settings$'); find('^Shop name'); sh('input swipe 500 1700 500 300'); time.sleep(1); tap('^Check for updates$'); find('^No internet')
+    tap('^Settings$'); find('^Shop name'); tap_far('^Check for updates$'); find('^No internet')
     tap('^People$')
     tap_to('^Add person$', '^WhatsApp number'); field(0, 'Ali'); next_field('3001234567', '300 1234567'); next_field('1000', '1,000'); tap('^Save$'); allow(); find('Rs 1,000')
     sh(f'am force-stop {PKG}')

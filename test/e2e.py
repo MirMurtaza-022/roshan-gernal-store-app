@@ -65,7 +65,7 @@ def main():
     log = sh('logcat -d -s WAStub:I'); print(log)
     assert '923001234567|Assalam o Alaikum Ali, Roshan Gernal Store' in log and 'Rs 1,200' in log
     assert 'JazzCash: 03451112223 (Mir)' in log
-    assert 'https://roshan-gernal-store-app.vercel.app/jazzcash#n=03451112223&h=Mir&s=Roshan+Gernal+Store&l=r&a=1200 ' in log
+    assert 'http' not in log.split('923001234567|')[1], 'the message must not have a link'
     find('WhatsApp opened'); shot('11-reminders')
     sh('input keyevent BACK'); find('You will get')
 
@@ -80,7 +80,7 @@ def main():
     find('^Edit message'); sh('input keyevent BACK'); find('You will get')
 
     step('save a backup, erase the app, restore')
-    tap('^Settings$'); find('^Shop name'); sh('input swipe 500 1500 500 300'); time.sleep(1); tap('^Save backup$')
+    tap('^Settings$'); find('^Shop name'); tap_far('^Save backup$')
     find('^khanta-backup-.*'); tap('(?i)^save$'); find('^Backup$')
     for _ in range(10):
         files = sh('find /sdcard/ -name "khanta-backup-*.json" -size +0 2>/dev/null', False).split()
@@ -88,7 +88,7 @@ def main():
         time.sleep(1)
     assert files, 'backup file is missing'
     sh(f'pm clear {PKG}'); time.sleep(4); launch(); find('Your khata is empty')
-    tap('^Settings$'); find('^Shop name'); sh('input swipe 500 1500 500 300'); time.sleep(1); tap('^Restore backup$'); time.sleep(2); tap(r'^khanta-backup-.*json'); allow()
+    tap('^Settings$'); find('^Shop name'); tap_far('^Restore backup$'); time.sleep(2); tap(r'^khanta-backup-.*json'); allow()
     tap('^People$'); find('Rs 2,200'); find('Rs 1,200')
     tap('^Reminders$'); find('JazzCash: 03451112223'); find('Call 0300. Thank you')
 

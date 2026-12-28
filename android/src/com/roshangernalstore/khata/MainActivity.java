@@ -176,6 +176,16 @@ public class MainActivity extends Activity {
             try { return getPackageManager().getPackageInfo(getPackageName(), 0); }
             catch (PackageManager.NameNotFoundException e) { throw new IllegalStateException(e); }
         }
+        @JavascriptInterface public boolean fingerReady() { return Build.VERSION.SDK_INT >= 29 && Finger.ready(MainActivity.this); }
+        /** The answer goes to appFinger(true or false). */
+        @JavascriptInterface public void askFinger(String title, String cancel) {
+            if (!fingerReady()) { js("appFinger(false)"); return; }
+            runOnUiThread(() -> Finger.ask(MainActivity.this, title, cancel, ok -> js("appFinger(" + ok + ")")));
+        }
+        /** With the lock on, the list of open apps does not show the records. */
+        @JavascriptInterface public void hidePreview(boolean hide) {
+            if (Build.VERSION.SDK_INT >= 33) runOnUiThread(() -> setRecentsScreenshotEnabled(!hide));
+        }
         @JavascriptInterface public void checkUpdate() { Updater.check(getApplicationContext()); }
         /** The first time, Android wants the user to allow this app to install its updates. */
         @JavascriptInterface public void startUpdate() {

@@ -40,6 +40,24 @@ def tap(pattern, timeout=40): press(find(pattern, timeout))
 def hold(pattern):
     a, b, c, d = map(int, re.findall(r'-?\d+', find(pattern).get('bounds'))); x, y = (a + c) // 2, (b + d) // 2
     sh(f'input swipe {x} {y} {x} {y} 1200'); time.sleep(1)
+def scroll_to(pattern):
+    # Move the page until the item is fully between the title and the tabs.
+    for _ in range(10):
+        for n in nodes():
+            if re.search(pattern, label(n)):
+                a, b, c, d = map(int, re.findall(r'-?\d+', n.get('bounds')))
+                if b > 250 and d < 2100 and d - b > 40: return n
+        sh('input swipe 500 1500 500 900 400'); time.sleep(1)
+    raise AssertionError(f'not on the page: {pattern}')
+def tap_far(pattern): press(scroll_to(pattern))
+def type_pin(pin):
+    keys = {label(n): n for n in nodes() if re.fullmatch(r'\d', label(n))}
+    for d in pin: press(keys[d])
+    time.sleep(1.5)
+def make_pin(pin):
+    tap('^Settings$'); tap_far('^Make a PIN$'); find('^Make a new 4-digit PIN$'); type_pin(pin); find('^Write the same PIN again$'); type_pin(pin)
+    code = label(find(r'^\d{3} \d{3} \d{4}$')).replace(' ', ''); shot('lock-code'); tap('^I wrote it on paper$'); find('^App lock turned on$')
+    return code
 def tap_to(pattern, result):
     # A message from a slow virtual phone can block a tap. Tap again only if the new screen did not open.
     for _ in range(4):

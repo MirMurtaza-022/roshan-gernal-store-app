@@ -1,6 +1,7 @@
 import * as c from './core.js';
 import { translate, languages, locale } from './i18n.js';
 import { loadAll, save, onOtherTab } from './store.js';
+import { makeLock } from './lock.js';
 
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
@@ -8,11 +9,11 @@ const top = $('#top'), view = $('#view'), dialog = $('#dialog'), toast = $('#toa
 const native = window.Android; // Present only inside the Android app.
 const mobile = /Android|iPhone|iPad/i.test(navigator.userAgent);
 const defaults = { id: 'main', shop: 'Roshan Gernal Store', currency: 'Rs', countryCode: '92', language: 'roman', appLanguage: 'english', updatedAt: 0 };
-let people = [], entries = [], settings = defaults, query = '', filter = 'all', selected = null, only = null, picked, toastTimer;
+let people = [], entries = [], history = [], logShown = 100, settings = defaults, query = '', filter = 'all', selected = null, only = null, picked, toastTimer;
 
 async function reload() {
   const d = await loadAll();
-  people = d.people; entries = d.entries; settings = { ...defaults, ...d.settings[0] };
+  people = d.people; entries = d.entries; history = d.history; lock.load(d.device.find(r => r.id === 'lock')); settings = { ...defaults, ...d.settings[0] };
   const bal = balances();
   const n = livePeople().filter(p => (bal.get(p.id) ?? 0) > 0).length;
   native?.setReminder(n, t('notifyTitle'), t('notifyText', { n }));
@@ -20,10 +21,19 @@ async function reload() {
   document.documentElement.dir = settings.appLanguage === 'urdu' ? 'rtl' : 'ltr';
   document.querySelectorAll('#tabs span').forEach(s => { s.textContent = t(s.dataset.t); });
 }
-async function commit(rows) {
-  await save(rows);
+const logRows = list => list.map(h => ({ id: crypto.randomUUID(), at: Date.now(), ...h }));
+// Saves the rows and the history together. `log` replaces the usual history rows.
+async function commit(rows, log = c.changes(rows, { people, entries, settings })) {
+  await save({ ...rows, history: logRows(log) });
   await reload();
   render();
+}
+let tidiedAt = 0;
+async function tidy() {
+  if (lock.locked || Date.now() - tidiedAt < 86400e3) return;
+  tidiedAt = Date.now();
+  const { oldHistory, ...rows } = c.tidy({ people, entries, history }, tidiedAt);
+  if (rows.people.length || rows.entries.length || oldHistory.length) { await save(rows, oldHistory); await reload(); }
 }
 const t = (key, values) => translate(settings.appLanguage, key, values);
 const w = key => esc(t(key));
@@ -46,7 +56,7 @@ const niceDate = s => {
 };
 const originalMessage = () => c.templates[settings.language] ?? c.templates.roman;
 const template = () => c.validMessages(settings.messages)[settings.language] ?? originalMessage();
-const messageFor = (p, bal, text = template()) => c.buildMessage(text, { name: p.name, shop: settings.shop || { english: 'our shop', urdu: 'ہماری دکان' }[settings.language] || 'hamari dukan', amount: money(bal) }) + c.paymentText(accounts(), { amount: bal, shop: settings.shop, language: settings.language, currency: settings.currency });
+const messageFor = (p, bal, text = template()) => c.buildMessage(text, { name: p.name, shop: settings.shop || { english: 'our shop', urdu: 'ہماری دکان' }[settings.language] || 'hamari dukan', amount: money(bal) }) + c.paymentText(accounts(), settings.language);
 const accounts = () => c.validAccounts(settings.accounts);
 const wasReminded = (p, w) => Boolean(p.remindedOn && p.remindedOn >= w.since);
 
@@ -68,8 +78,10 @@ const icon = (d, cls = '') => `<svg class="ico ${cls}" viewBox="0 0 24 24" aria-
 const I = {
   back: 'M19 12H5M11 6l-6 6 6 6', search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M16 16l4.5 4.5', plus: 'M12 5v14M5 12h14', edit: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
   addUser: 'M10 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M3 20c0-4 3-6 7-6 1.500 0 2.800.3 4 .9M18 14v6M15 17h6', book: 'M6 3h12v18H6zM3 8h3M3 12h3M3 16h3M12 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4M9 17c0-2 1-3 3-3s3 1 3 3',
+  lock: 'M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3M12 15v2', clock: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16M12 8v4.500l3 2',
   check: 'M5 12.500l4.500 4.500L19 7.500', close: 'M6 6l12 12M18 6L6 18', bin: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v5M14 11v5', down: 'M12 4v11M7 11l5 5 5-5M5 20h14', wallet: 'M4 6h13v3M4 6v13h16V9H4M16 14h.01', go: 'M9 6l6 6-6 6', bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4', chat: 'M4 20l1.500-4A8 8 0 1 1 9 19z',
 };
+const lock = makeLock({ t, esc, icon, native, save: (row, act, details) => save({ device: row ? [row] : [], history: act ? logRows([{ act, ...details }]) : [] }) });
 const hue = s => [...s].reduce((h, ch) => (h * 31 + ch.codePointAt(0)) % 6, 0);
 const initials = name => { const p = name.trim().split(/\s+/).filter(Boolean); return p.length ? [...p[0]][0] + (p.length > 1 && /^[\x00-\x7f]+$/.test(name) ? [...p.at(-1)][0] : '') : '?'; };
 const avatar = (name, big = '') => `<span class="av h${hue(name.trim())} ${big}" aria-hidden="true">${esc(initials(name).toUpperCase())}</span>`;
@@ -105,6 +117,7 @@ function home() {
     <div class="totals"><div><span>${w('willGet')}</span><strong>${cash(live.reduce((s, b) => s + Math.max(b, 0), 0))}</strong></div><div><span>${w('mustPayTotal')}</span><strong>${cash(pay)}</strong></div></div>`;
   const news = releases()[0];
   view.innerHTML = `${news && !selected ? `<button class="notice update" data-act="see-update">${icon(I.down)}<span class="grow">${esc(t('update', { v: news.version }))}<small>${w('updateSee')}</small></span>${icon(I.go, 'flip')}</button>` : ''}${waiting && !selected ? `<a class="notice" href="#/remind">${icon(I.bell)}<span>${esc(t('banner', { n: waiting }))}</span></a>` : ''}
+    ${live.length && !lock.on && !selected && !localStorage.getItem('noLock') ? `<div class="notice asklock">${icon(I.lock)}<span class="grow">${w('lockAsk')}</span><button class="primary" data-act="lock-make">${w('pinMake')}</button><button class="plain" data-act="lock-later">${w('later')}</button></div>` : ''}
     ${live.length ? `<div class="search">${icon(I.search)}<input id="search" type="search" placeholder="${w('find')}" aria-label="${w('find')}" value="${esc(query)}"></div>
     <div class="chips">${Object.keys(filters).map(f => `<button class="chip" data-act="filter" data-id="${f}" aria-pressed="${filter === f}">${w(f)}</button>`).join('')}</div>` : ''}
     <div id="people">${peopleList()}</div>${selected ? selectBar(bal) : `<button class="fab" data-act="add-person" aria-label="${w('addPerson')}">${icon(I.addUser)}</button>`}`;
@@ -122,6 +135,7 @@ const nameList = (list, bal) => `<ul class="names">${list.map(p => `<li><b class
 function deleteSelected() {
   const list = [...selected].map(person).filter(Boolean), bal = balances(), n = list.length;
   openForm(t('delN', { n }), `<p class="hint">${w('delNHint')}</p>${nameList(list, bal)}`, async () => {
+    if (!await lock.confirm()) return false;
     selected = null;
     await commit({ people: list.map(p => ({ ...p, deleted: true, updatedAt: Date.now() })) });
     say(`${t('deleted')}: ${n}`, () => commit({ people: list.map(p => ({ ...p, updatedAt: Date.now() })) }), 12000);
@@ -205,6 +219,7 @@ function accountForm(a) {
     if (!number) return t(f.type === 'link' ? 'eLink' : f.type === 'bank' ? 'eAccount' : 'ePhone');
     if (!name) return t('eName');
     if (mine.some(x => x.id !== a?.id && x.type === f.type && x.number === number)) return t('eAccountSame');
+    if (!await lock.confirm()) return false;
     const row = { id: a?.id ?? crypto.randomUUID(), type: f.type, bank, number, name };
     await saveSettings({ accounts: a ? mine.map(x => x.id === a.id ? row : x) : [...mine, row] });
     say(t('saved'));
@@ -231,7 +246,27 @@ function settingsPage() {
     <label>${w('msgLang')}<select name="language">${['roman', 'urdu', 'english'].map(k => `<option value="${k}" ${settings.language === k ? 'selected' : ''}>${languages[k]}</option>`).join('')}</select></label>
     <label>${w('currency')}<input name="currency" maxlength="6" required value="${esc(settings.currency)}"></label>
     <button class="primary">${w('save')}</button></form>
-    <div class="card"><h2>${w('backup')}</h2><p class="hint">${w('backupHint')}</p><div class="pair"><button data-act="export">${w('backupSave')}</button><button data-act="import">${w('backupOpen')}</button></div><input type="file" id="file" accept=".json,application/json" hidden></div>${native?.versionName ? `<div class="card"><p class="hint" id="version">${esc(t('version', { v: native.versionName() }))}</p><button data-act="check-update">${w('updateCheck')}</button></div>` : ''}`;
+    <div class="card stack"><h2>${w('lock')}</h2><p class="hint">${w(lock.on ? 'lockOn' : 'lockHint')}</p>${lock.on ? `<button data-act="lock-change">${w('pinChange')}</button>${lock.finger || native?.fingerReady?.() ? `<button data-act="lock-finger">${w(lock.finger ? 'fingerOff' : 'finger')}</button>${lock.finger ? '' : `<p class="hint">${w('fingerHint')}</p>`}` : ''}<button class="danger" data-act="lock-off">${w('pinOff')}</button>` : `<button class="primary" data-act="lock-make">${icon(I.lock)}${w('pinMake')}</button>`}</div>
+    <a class="contact paylink" href="#/deleted">${icon(I.bin)}<b class="grow">${w('bin')}</b>${icon(I.go, 'flip')}</a>
+    <a class="contact paylink" href="#/history">${icon(I.clock)}<span class="grow"><b>${w('history')}</b><small>${w('historyHint')}</small></span>${icon(I.go, 'flip')}</a>
+    <div class="card"><h2>${w('backup')}</h2><p class="hint">${w('backupHint')}</p><div class="pair"><button data-act="export">${w('backupSave')}</button><button data-act="import">${w('backupOpen')}</button></div><input type="file" id="file" accept=".json,application/json" hidden></div>${native?.versionName ? `<div class="card"><p class="hint" id="version">${esc(t('version', { v: native.versionName() }))}</p><button data-act="check-update">${w('updateCheck')}</button></div>` : ''}<p class="hint pad" id="space"></p>`;
+  navigator.storage?.estimate?.().then(e => { const p = $('#space'); if (p) p.textContent = t('space', { n: ((e.usage ?? 0) / 1048576).toFixed(1) }); }).catch(() => {});
+}
+
+const backBar = title => `<div class="bar"><a class="ib" href="#/settings" aria-label="${w('back')}">${icon(I.back, 'flip')}</a><h1>${esc(title)}</h1></div>`;
+function deletedPage() {
+  const bal = balances(), now = Date.now(), days = r => Math.max(0, Math.ceil(c.keepDays - (now - r.updatedAt) / 86400e3)), last = r => r.deleted && !r.gone;
+  const rows = [...people.filter(last).map(p => ({ r: p, act: 'person-back', name: p.name, side: balanceLabel(bal.get(p.id) ?? 0) })),
+    ...entries.filter(e => last(e) && person(e.personId)).map(e => ({ r: e, act: 'entry-back', name: person(e.personId).name, text: `${t(e.type)} · ${noteOf(e)} · ${niceDate(e.date)}`, side: `<span class="amt ${e.type}">${cash(e.amount)}</span>` }))].sort((a, b) => b.r.updatedAt - a.r.updatedAt);
+  top.innerHTML = backBar(t('bin'));
+  view.innerHTML = `<p class="hint pad gap">${w('binHint')}</p>${rows.length ? `<ul class="log">${rows.map(x => `<li><span class="grow"><b>${esc(x.name)}</b>${x.text ? `<small>${esc(x.text)}</small>` : ''}<small>${esc(t('binDays', { n: days(x.r) }))}</small></span>${x.side}<button data-act="${x.act}" data-id="${esc(x.r.id)}">${w('binBack')}</button></li>`).join('')}</ul>` : `<p class="empty">${w('binEmpty')}</p>`}`;
+}
+function historyPage() {
+  const list = [...history].sort((a, b) => b.at - a.at), time = at => new Date(at).toLocaleTimeString(locale(settings.appLanguage), { hour: 'numeric', minute: '2-digit', hour12: true });
+  const more = h => [h.type && t(h.type), h.amount && (h.wasAmount ? `${money(h.wasAmount)} → ${money(h.amount)}` : money(h.amount)), h.was && `${h.was} → ${h.name}`, time(h.at)].filter(Boolean).map(s => `<bdi>${esc(s)}</bdi>`).join(' · ');
+  let day = '';
+  top.innerHTML = backBar(t('history'));
+  view.innerHTML = list.length ? `<ul class="log">${list.slice(0, logShown).map(h => { const d = c.isoDate(new Date(h.at)); return `${d === day ? '' : `<li class="day">${esc(niceDate(day = d))}</li>`}<li${/^(delete|pinWrong|pinCode|pinOff)/.test(h.act) ? ' class="alert"' : ''}><span class="grow"><b>${esc(t(`h_${h.act}`, h))}</b><small>${more(h)}</small></span></li>`; }).join('')}</ul>${list.length > logShown ? `<div class="accounts"><button data-act="log-more">${w('showAll')}</button></div>` : ''}` : `<p class="empty">${w('historyEmpty')}</p>`;
 }
 
 function render() {
@@ -240,10 +275,11 @@ function render() {
   try { p = page === 'p' && person(decodeURIComponent(id ?? '')); } catch { p = null; }
   if (page) selected = null;
   if (page !== 'remind') only = null;
+  if (page !== 'history') logShown = 100;
   document.body.classList.toggle('person', Boolean(p));
   document.body.classList.toggle('selecting', Boolean(selected));
-  if (p) personPage(p); else if (page === 'remind') remindPage(); else if (page === 'accounts') accountsPage(); else if (page === 'settings') settingsPage(); else home();
-  const active = page === 'remind' || page === 'accounts' ? '#/remind' : page === 'settings' ? '#/settings' : '#/';
+  if (p) personPage(p); else if (page === 'remind') remindPage(); else if (page === 'accounts') accountsPage(); else if (page === 'settings') settingsPage(); else if (page === 'deleted') deletedPage(); else if (page === 'history') historyPage(); else home();
+  const active = page === 'remind' || page === 'accounts' ? '#/remind' : ['settings', 'deleted', 'history'].includes(page) ? '#/settings' : '#/';
   document.querySelectorAll('#tabs a').forEach(a => a.getAttribute('href') === active ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
 }
 const toNewest = () => scrollTo(0, document.body.classList.contains('person') ? document.body.scrollHeight : 0);
@@ -386,6 +422,7 @@ function checkUpdate(byUser = false) {
 }
 function updateForm() {
   const news = releases();
+  if (lock.locked) return;
   if (!news.length) return say(t('updateNone'));
   openForm(t('update', { v: news[0].version }), `${news.map(r => `<div><h2>${esc(t('version', { v: r.version }))}</h2><ul class="news">${(r.new[settings.appLanguage] ?? r.new.english).map(s => `<li>${esc(s)}</li>`).join('')}</ul></div>`).join('')}<p class="hint">${w('updateHint')}</p><p id="progress" role="status"></p>`, async () => { native.startUpdate(); return false; }, t('updateNow'));
 }
@@ -395,7 +432,7 @@ window.appUpdate = list => {
   if (list) localStorage.setItem('releases', list);
   if (askedByUser) { askedByUser = false; if (!list) say(t('updateOffline')); else if (!dialog.open) updateForm(); }
   // Do not disturb the search or typed settings.
-  if (list && !dialog.open && !query && !/^#\/(p|remind|settings|accounts)/.test(location.hash)) render();
+  if (list && !dialog.open && !query && !/^#\/(p|remind|settings|accounts|deleted|history)/.test(location.hash)) render();
 };
 window.appUpdateState = (state, n) => {
   const text = t({ progress: 'updating', confirm: 'updateConfirm', permission: 'updateAllow', cancelled: 'updateCancelled' }[state] ?? 'updateFail', { n }), place = $('#progress');
@@ -403,7 +440,8 @@ window.appUpdateState = (state, n) => {
 };
 
 function exportBackup() {
-  const text = JSON.stringify({ app: 'roshan-gernal-store', version: 1, people, entries, settings }), name = `khanta-backup-${c.isoDate(new Date())}.json`;
+  const kept = list => list.filter(r => !r.gone);
+  const text = JSON.stringify({ app: 'roshan-gernal-store', version: 1, people: kept(people), entries: kept(entries), settings }), name = `khanta-backup-${c.isoDate(new Date())}.json`;
   if (native) return native.saveBackup(name, text);
   const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
   Object.assign(document.createElement('a'), { href: url, download: name }).click();
@@ -421,7 +459,7 @@ async function importBackup(file) {
   if (s && s.updatedAt > settings.updatedAt && ['shop', 'currency', 'countryCode', 'language'].every(k => typeof s[k] === 'string')) rows.settings = [{ ...s, accounts: s.accounts ? c.validAccounts(s.accounts) : settings.accounts, messages: s.messages ? c.validMessages(s.messages) : settings.messages, id: 'main' }];
   // A new phone can have newer settings but no accounts or messages yet: take them from the backup.
   else if ((s?.accounts && !settings.accounts) || (s?.messages && !settings.messages)) rows.settings = [{ ...settings, accounts: settings.accounts ?? c.validAccounts(s.accounts), messages: settings.messages ?? c.validMessages(s.messages), updatedAt: Date.now() }];
-  await commit(rows);
+  await commit(rows, [{ act: 'restore', n: rows.entries.length }]);
   say(t('restored', { n: rows.entries.length }));
 }
 
@@ -450,16 +488,26 @@ const actions = {
   'select-paid': paidSelected,
   'select-remind': () => { only = new Set(selected); location.hash = '#/remind'; },
   'remind-all': () => { only = null; render(); },
+  'lock-make': async () => { if (await lock.create()) { await reload(); render(); say(t('h_pinOn')); } },
+  'lock-later': () => { localStorage.setItem('noLock', '1'); render(); },
+  'lock-change': async () => { if (await lock.change()) { await reload(); render(); say(t('h_pinChange')); } },
+  'lock-off': async () => { if (await lock.remove()) { await reload(); render(); say(t('h_pinOff')); } },
+  'lock-finger': async () => { const on = !lock.finger; if (await lock.setFinger(on)) { await reload(); render(); say(t(on ? 'h_fingerOn' : 'h_fingerOff')); } },
+  'person-back': async id => { const { deleted, ...p } = people.find(x => x.id === id); await commit({ people: [{ ...p, updatedAt: Date.now() }] }); say(t('h_backPerson', p)); },
+  'entry-back': async id => { const { deleted, ...e } = entries.find(x => x.id === id); await commit({ entries: [{ ...e, updatedAt: Date.now() }] }); say(t('h_back', person(e.personId))); },
+  'log-more': () => { logShown = Infinity; render(); },
   language: async l => { await saveSettings({ appLanguage: l }); },
   'edit-entry': id => { const e = entries.find(x => x.id === id); entryForm(e.personId, e.type, e); },
   'delete-entry': async id => {
     const e = entries.find(x => x.id === id);
+    if (!await lock.confirm()) return;
     await commit({ entries: [{ ...e, deleted: true, updatedAt: Date.now() }] });
     dialog.close();
     say(t('deleted'), () => commit({ entries: [{ ...e, updatedAt: Date.now() }] }));
   },
   'delete-person': async id => {
     const p = person(id);
+    if (!await lock.confirm()) return;
     await commit({ people: [{ ...p, deleted: true, updatedAt: Date.now() }] });
     dialog.close();
     location.hash = '#/';
@@ -478,11 +526,13 @@ const actions = {
   'edit-account': id => accountForm(accounts().find(a => a.id === id)),
   'delete-account': async id => {
     const old = accounts();
+    if (!await lock.confirm()) return;
     await saveSettings({ accounts: old.filter(a => a.id !== id) });
     dialog.close();
     say(t('deleted'), () => saveSettings({ accounts: old }));
   },
-  remind, close: () => dialog.close(), export: exportBackup, import: () => $('#file').click(),
+  remind, close: () => dialog.close(), export: exportBackup, // The browser opens the file list only soon after a tap, so a fingerprint is not enough here.
+  import: async () => { if (await lock.confirm(true)) $('#file').click(); },
 };
 function currentPerson() {
   const [, page, id] = location.hash.split('/');
@@ -539,13 +589,22 @@ addEventListener('hashchange', () => { if (dialog.open) dialog.close(); render()
 const showField = () => { if (dialog.open && dialog.contains(document.activeElement) && document.activeElement.matches('input,textarea')) document.activeElement.scrollIntoView({ block: 'center' }); };
 addEventListener('resize', () => requestAnimationFrame(showField));
 dialog.addEventListener('focusin', () => requestAnimationFrame(showField));
+// Ask for the PIN after 1 minute away. A changed phone clock also locks.
+let leftAt = null;
+const awayTooLong = () => { const at = leftAt; leftAt = null; if (!at) return false; const d = Date.now() - at.clock; return d < 0 || d > 60e3 || performance.now() - at.run > 60e3; };
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { leftAt = { clock: Date.now(), run: performance.now() }; return; }
+  if (awayTooLong()) lock.lock().then(async opened => { if (opened) await reload(); await tidy(); if (opened && location.hash === '#/history') render(); }).catch(console.error);
+});
 // Refresh when the app comes back: the date can be different now. Keep typed text on Settings.
 document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (!location.hash.startsWith('#/settings')) render(); if (Date.now() - checkedAt > 6 * 3600e3) checkUpdate(); });
 onOtherTab(() => run(async () => { await reload(); if (!location.hash.startsWith('#/settings')) render(); }));
 // Called by the Android app.
 window.appBack = () => {
+  if (lock.open) return lock.back();
   if (dialog.open) { dialog.close(); return true; }
   if (selected) { stopSelect(); return true; }
+  if (['#/deleted', '#/history'].includes(location.hash)) { location.hash = '#/settings'; return true; }
   if (location.hash === '#/accounts') { location.hash = '#/remind'; return true; }
   if (location.hash && location.hash !== '#/') { location.hash = '#/'; return true; }
   return false;
@@ -555,9 +614,11 @@ window.appContact = (name, phone) => { if (dialog.open) picked?.(name, phone); }
 
 try {
   await reload();
+  navigator.storage?.persist?.();
+  if (lock.on) { view.innerHTML = ''; await lock.lock(); await reload(); }
+  await tidy().catch(console.error); // The khata must open also if the phone has no free space.
   render();
   toNewest();
-  navigator.storage?.persist?.();
   checkUpdate();
 } catch (err) {
   console.error(err);

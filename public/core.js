@@ -102,29 +102,22 @@ export const validAccounts = list => Array.isArray(list) ? list.filter(a => type
   && (a.type !== 'bank' || a.bank) && cleanAccount(a.type, a.number) === a.number) : [];
 
 const payWords = {
-  english: ['You can pay online. Tap a link:', 'After you pay, please send the screenshot here.'],
-  roman: ['Online pay karne ke liye link par tap karein:', 'Pay karne ke baad screenshot yahan bhej dein.'],
-  urdu: ['آن لائن ادائیگی کے لیے لنک دبائیں:', 'ادائیگی کے بعد اسکرین شاٹ یہاں بھیج دیں۔'],
+  english: ['You can pay online to:', 'After you pay, please send the screenshot here.'],
+  roman: ['Aap yahan online pay kar sakte hain:', 'Pay karne ke baad screenshot yahan bhej dein.'],
+  urdu: ['آپ یہاں آن لائن ادائیگی کر سکتے ہیں:', 'ادائیگی کے بعد اسکرین شاٹ یہاں بھیج دیں۔'],
 };
-// The payment page. The details are after '#', so the browser does not send them to the server.
-// The amount is last: a link that ends in a digit stays complete in WhatsApp.
-export const payPage = 'https://roshan-gernal-store-app.vercel.app';
-export function payLink(a, { amount, shop, language, currency }) {
-  if (a.type === 'link') return a.number;
-  const q = new URLSearchParams({ n: a.number, h: a.name, ...(a.type === 'bank' && { b: a.bank }), s: shop, l: language[0], ...(currency !== 'Rs' && { c: currency }), a: String(amount / 100) });
-  return `${payPage}/${a.type}#${q}`;
-}
-// Reads the link again on the payment page. Returns null if the link is damaged.
+// Messages from versions 2.3 to 2.6 have links to the payment page (download/pay.html), so that page still reads them.
+// Returns null if the link is damaged.
 export function readPayLink(path, hash) {
   const type = path.replace(/^\/|\/$/g, ''), q = new URLSearchParams(hash.replace(/^#/, '')), get = k => (q.get(k) ?? '').trim();
   const number = type === 'link' ? null : cleanAccount(type, get('n')), amount = parseAmount(get('a'));
   if (!number || !amount || !get('h') || (type === 'bank' && !get('b'))) return null;
   return { type, number, amount, name: get('h'), bank: get('b'), shop: get('s'), currency: get('c') || 'Rs', language: { e: 'english', u: 'urdu' }[get('l')] ?? 'roman' };
 }
-export function paymentText(accounts, details) {
+export function paymentText(accounts, language) {
   if (!accounts.length) return '';
-  const [first, last] = payWords[details.language] ?? payWords.roman;
-  return `\n\n${first}\n${accounts.map(a => a.type === 'link' ? `${a.name}\n${a.number}` : `${accountTitle(a)}: ${a.number} (${a.name})\n${payLink(a, details)}`).join('\n\n')}\n\n${last}`;
+  const [first, last] = payWords[language] ?? payWords.roman;
+  return `\n\n${first}\n${accounts.map(a => a.type === 'link' ? `${a.name}\n${a.number}` : `${accountTitle(a)}: ${a.number} (${a.name})`).join('\n')}\n\n${last}`;
 }
 
 export function whatsappLink(phone, text, { mobile = false, online = true } = {}) {
@@ -139,6 +132,52 @@ export function newReleases(text, installed) {
   try { list = JSON.parse(text)?.releases; } catch { return []; }
   const texts = x => Array.isArray(x) && x.length > 0 && x.every(s => typeof s === 'string');
   return Array.isArray(list) ? list.filter(r => Number.isInteger(r?.code) && r.code > installed && typeof r.version === 'string' && texts(r.new?.english)).sort((a, b) => b.code - a.code) : [];
+}
+
+// What changed, for the history. A new record, a change, a deletion and an undo each make one row.
+export function changes(rows, old) {
+  const out = [], find = (list, id) => list?.find(x => x.id === id);
+  const act = (row, before) => !before ? 'add' : row.deleted && !before.deleted ? 'delete' : !row.deleted && before.deleted ? 'back' : 'edit';
+  for (const p of rows.people ?? []) {
+    const b = find(old.people, p.id), a = act(p, b);
+    if (a !== 'edit' || p.name !== b.name || p.phone !== b.phone) out.push({ act: `${a}Person`, name: p.name, ...(a === 'edit' && p.name !== b.name && { was: b.name }) });
+  }
+  for (const e of rows.entries ?? []) {
+    const b = find(old.entries, e.id), a = act(e, b), p = find(rows.people, e.personId) ?? find(old.people, e.personId);
+    if (a !== 'edit' || ['amount', 'note', 'date'].some(k => e[k] !== b[k])) out.push({ act: a, name: p?.name ?? '', type: e.type, amount: e.amount, ...(a === 'edit' && e.amount !== b.amount && { wasAmount: b.amount }) });
+  }
+  const s = rows.settings?.[0], differs = k => JSON.stringify(s[k]) !== JSON.stringify(old.settings[k]);
+  if (s) {
+    if (differs('accounts')) out.push({ act: 'accounts' });
+    if (differs('messages')) out.push({ act: 'message' });
+    if (['shop', 'currency', 'language'].some(differs)) out.push({ act: 'settings' });
+  }
+  return out;
+}
+
+// Keeps the database small. After 30 days a deleted record becomes a short mark without its details.
+// The mark stays, so that an old backup file cannot bring a deleted amount back.
+const day = 86400e3;
+export const keepDays = 30, maxHistory = 2000;
+export function tidy({ people, entries, history }, now) {
+  const old = r => r.deleted && !r.gone && now - r.updatedAt > keepDays * day;
+  const mark = (r, time = r.updatedAt) => ({ id: r.id, deleted: true, gone: true, updatedAt: time });
+  const lost = new Map(people.filter(p => p.gone || old(p)).map(p => [p.id, p.updatedAt]));
+  const newest = [...history].sort((a, b) => b.at - a.at);
+  return {
+    people: people.filter(old).map(p => mark(p)),
+    entries: entries.filter(e => !e.gone && (old(e) || lost.has(e.personId))).map(e => mark(e, Math.max(e.updatedAt, lost.get(e.personId) ?? 0))),
+    oldHistory: newest.filter((h, i) => i >= maxHistory || now - h.at > 90 * day).map(h => h.id),
+  };
+}
+
+// PIN lock. These PINs are the first ones that a person tries.
+export const weakPin = pin => /^(\d)\1+$/.test(pin) || '01234567890'.includes(pin) || '09876543210'.includes(pin);
+// After 5 wrong PINs the user must wait: 30 seconds, then two times longer each time, up to 1 hour.
+export function waitLeft({ wrong, at }, now) {
+  if (wrong < 5) return 0;
+  const all = Math.min(30e3 * 2 ** (wrong - 5), 3600e3);
+  return Math.max(0, all - Math.max(0, now - at));
 }
 
 export function validBackup(data) {

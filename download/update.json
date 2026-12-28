@@ -1,4 +1,8 @@
 { "releases": [
+  { "code": 9, "version": "2.7", "new": {
+    "english": ["Lock the app with a PIN or fingerprint. Open Settings and tap Make a PIN.", "Bring back deleted people and records for 30 days, and see the history of all changes.", "The WhatsApp reminder shows your account number without a link.", "The app removes old deleted data by itself, so it stays small."],
+    "urdu": ["ایپ کو پن یا فنگر پرنٹ سے لاک کریں۔ سیٹنگز کھولیں اور پن بنائیں دبائیں۔", "حذف شدہ لوگ اور اندراج 30 دن تک واپس لائیں، اور تمام تبدیلیوں کی ہسٹری دیکھیں۔", "واٹس ایپ یاد دہانی میں لنک کے بغیر آپ کا اکاؤنٹ نمبر ہوتا ہے۔", "ایپ پرانا حذف شدہ ڈیٹا خود ہٹا دیتی ہے، تاکہ جگہ کم لگے۔"],
+    "roman": ["App ko PIN ya fingerprint se lock karein. Settings kholein aur PIN banayein dabayein.", "Delete kiye hue log aur records 30 din tak wapas layein, aur tamam tabdeeliyon ki history dekhein.", "WhatsApp yaad dehani mein link ke baghair aap ka account number hota hai.", "App purana delete kiya hua data khud hata deti hai, taake jagah kam lage."] } },
   { "code": 8, "version": "2.6", "new": {
     "english": ["You can edit the WhatsApp reminder message. Open Reminders and tap Edit message.", "The app has a new name: Khanta."],
     "urdu": ["آپ واٹس ایپ یاد دہانی کا پیغام بدل سکتے ہیں۔ یاد دہانی کھولیں اور پیغام بدلیں دبائیں۔", "ایپ کا نیا نام Khanta ہے۔"],
