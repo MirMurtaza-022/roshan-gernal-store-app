@@ -11,7 +11,7 @@ def sh(cmd, check=True):
 def shot(name):
     with open(f'{OUT}/{name}.png', 'wb') as f: subprocess.run(['adb', 'exec-out', 'screencap', '-p'], stdout=f, timeout=60)
 def nodes():
-    sh('uiautomator dump /sdcard/ui.xml', False)
+    sh('rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml', False)
     xml = sh('cat /sdcard/ui.xml', False)
     open(f'{OUT}/last.xml', 'w').write(xml)
     try: found = list(ET.fromstring(xml).iter('node'))
@@ -51,7 +51,10 @@ def scroll_to(pattern):
     raise AssertionError(f'not on the page: {pattern}')
 def tap_far(pattern): press(scroll_to(pattern))
 def type_pin(pin):
-    keys = {label(n): n for n in nodes() if re.fullmatch(r'\d', label(n))}
+    for _ in range(10):
+        keys = {label(n): n for n in nodes() if re.fullmatch(r'\d', label(n))}
+        if len(keys) == 10: break
+        time.sleep(1)
     for d in pin: press(keys[d])
     time.sleep(1.5)
 def make_pin(pin):

@@ -30,8 +30,9 @@ export function makeLock({ t, esc, icon, save, native }) {
       now = { cancel, finger, done: v => { now = null; clearInterval(timer); ok(v); }, stop: () => { now = null; clearInterval(timer); no(new Stopped()); } };
     });
   }
-  const say = s => { const p = box.querySelector('.error'); if (p) p.textContent = s; };
-  const waitText = ms => { const s = Math.ceil(ms / 1000); return t('pinWait', { time: `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }); };
+  const say = s => { const p = box.querySelector('.error'); if (p && p.textContent !== s) p.textContent = s; };
+  // Steps of 5 seconds: a screen reader reads each change aloud.
+  const waitText = ms => { const s = Math.ceil(ms / 5000) * 5; return t('pinWait', { time: `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }); };
   function showWait() {
     clearInterval(timer);
     const show = () => { const left = row ? waitLeft(row, Date.now()) : 0; say(left ? waitText(left) : ''); if (!left) clearInterval(timer); return left; };

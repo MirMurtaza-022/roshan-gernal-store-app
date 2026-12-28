@@ -1,7 +1,12 @@
 """The PIN lock, recently deleted and the history, on an Android emulator."""
 from phone import *
 
-def no_records(): assert not any(re.search('Ali|Rs ', label(n)) for n in nodes()), 'the records show behind the lock'
+def no_records():
+    for _ in range(10):
+        words = [label(n) for n in nodes()]
+        if 'Write your PIN' in words: break
+        time.sleep(1)
+    assert 'Write your PIN' in words and not any(re.search('Ali|Rs ', w) for w in words), words
 
 def main():
     adb('install', '-r', 'roshan-gernal-store.apk'); launch(); find('Your khata is empty')
@@ -19,14 +24,16 @@ def main():
     for _ in range(5): type_pin('1397')
     sh(f'am force-stop {PKG}'); launch(); find('^Too many wrong tries')
     end = time.time() + 200
-    while any(label(n).startswith('Too many') for n in nodes()):
+    while True:
+        words = [label(n) for n in nodes()]
+        if 'Write your PIN' in words and not any(w.startswith('Too many') for w in words): break
         assert time.time() < end, 'the wait does not end'
         time.sleep(3)
     type_pin('2580'); find('Rs 1,000'); find('^Give more to Ali$')
 
     step('a short time away does not lock, 1 minute away locks')
     sh('input keyevent HOME'); time.sleep(8); launch(); find('^Give more to Ali$')
-    sh('input keyevent KEYCODE_APP_SWITCH'); time.sleep(3); shot('lock-4-open-apps'); sh('input keyevent HOME'); time.sleep(65); launch(); find('^Write your PIN$'); no_records()
+    sh('input keyevent HOME'); time.sleep(3); sh('input keyevent KEYCODE_APP_SWITCH'); time.sleep(3); shot('lock-4-open-apps'); sh('input keyevent HOME'); time.sleep(65); launch(); find('^Write your PIN$'); no_records()
     type_pin('2580'); find('^Give more to Ali$')
 
     step('delete asks for the PIN, and the person can come back')
