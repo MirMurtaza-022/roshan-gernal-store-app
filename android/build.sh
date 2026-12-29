@@ -3,7 +3,7 @@
 # Needs JAVA_HOME, ANDROID_HOME, KEYSTORE (file) and KEYSTORE_PASS_FILE (file with the password).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-VERSION_CODE=10 VERSION_NAME=2.8
+VERSION_CODE=11 VERSION_NAME=2.9
 RES=android/res APK=download/roshan-gernal-store.apk
 BT="$ANDROID_HOME/build-tools/35.0.0" JAR="$ANDROID_HOME/platforms/android-35/android.jar" J="$JAVA_HOME/bin"
 O=android/build; rm -rf $O; mkdir -p $O/gen $O/classes download

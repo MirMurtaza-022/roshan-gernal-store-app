@@ -1,0 +1,5 @@
+<resources>
+  <!-- Android 12 and later make their own start screen: the K in the middle, the name and tag line below. -->
+  <style name="App" parent="AppBase"><item name="android:statusBarColor">@color/cover</item><item name="android:windowLightStatusBar">false</item><item name="android:windowBackground">@drawable/start</item>
+    <item name="android:windowSplashScreenBackground">@color/logo_back</item><item name="android:windowSplashScreenAnimatedIcon">@drawable/splash</item><item name="android:windowSplashScreenBrandingImage">@drawable/tagline</item></style>
+</resources>

@@ -31,6 +31,7 @@ public class MainActivity extends Activity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         web = new WebView(this);
+        web.setBackgroundColor(0); // Until the first screen is ready, the logo behind it shows.
         setContentView(web);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -40,6 +41,10 @@ public class MainActivity extends Activity {
         s.setBlockNetworkLoads(true); // The screens never use the internet. Only Updater and Drive do.
         web.addJavascriptInterface(new Bridge(), "Android");
         web.setWebViewClient(new WebViewClient() {
+            @Override public void onPageCommitVisible(WebView v, String url) {
+                // The keyboard and turning the phone must not show the logo again for a moment.
+                getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(getColor(R.color.logo_back)));
+            }
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
                 return asset(r.getUrl());
             }
@@ -65,7 +70,7 @@ public class MainActivity extends Activity {
     private WebResourceResponse asset(Uri u) {
         String path = u.getPath() == null ? "" : u.getPath().substring(1);
         String type = path.endsWith(".html") ? "text/html" : path.endsWith(".js") ? "text/javascript"
-                : path.endsWith(".css") ? "text/css" : path.endsWith(".svg") ? "image/svg+xml" : "application/octet-stream";
+                : path.endsWith(".css") ? "text/css" : path.endsWith(".webp") ? "image/webp" : "application/octet-stream";
         try {
             if (!HOST.equals(u.getHost())) throw new IOException("outside app");
             InputStream in = getAssets().open(path);

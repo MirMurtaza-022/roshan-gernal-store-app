@@ -42,7 +42,7 @@ export function makeLock({ t, esc, icon, save, native }) {
   // Four digits on large buttons. test() returns an error text, or nothing if the PIN is good.
   function pinScreen({ title, hint = '', error = '', cancel, forgot, finger, test }) {
     let pin = '', busy = false;
-    const answer = screen(`<h1>Khanta</h1><h2>${esc(title)}</h2>${hint ? `<p class="hint">${esc(hint)}</p>` : ''}
+    const answer = screen(`<h1 class="brand"><img src="mark.webp" width="52" height="52" alt="">Khanta</h1><h2>${esc(title)}</h2>${hint ? `<p class="hint">${esc(hint)}</p>` : ''}
       <div class="dots" role="status"></div><p class="error" role="alert">${esc(error)}</p>
       <div class="keys" dir="ltr">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button type="button" data-lock="${n}">${n}</button>`).join('')}
       ${finger ? `<button type="button" class="plain" data-lock="finger" aria-label="${esc(t('finger'))}">${icon('M7 19c1-2 1-4 1-7a4 4 0 0 1 8 0c0 2 0 4-.5 6M12 12c0 4-.5 6-1.500 8M4.500 15c.5-1 .5-2 .5-3a7 7 0 0 1 12-5M19 11c.2 3 0 5-.5 7')}</button>` : '<span></span>'}<button type="button" data-lock="0">0</button><button type="button" class="plain" data-lock="erase" aria-label="${esc(t('pinErase'))}">${icon('M9 5h11v14H9l-6-7zM12 9l5 6M17 9l-5 6')}</button></div>

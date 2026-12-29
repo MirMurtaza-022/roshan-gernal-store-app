@@ -6,12 +6,12 @@
 <title>Khanta</title>
 <meta name="description" content="A simple credit book for small shops. Works without internet.">
 <meta name="theme-color" content="#0b5d4e">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="mark.webp" type="image/webp">
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
 <header id="top"></header>
-<main id="view"><p class="empty">Opening your khata…</p></main>
+<main id="view"><div id="loading"><img src="logo.webp" width="240" height="235" alt="Khanta. Smart Business."><p class="empty">Opening your khata…</p></div></main>
 <nav id="tabs" aria-label="Main">
   <a href="#/"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7M2.500 20c0-4 2.500-6 6.500-6s6.500 2 6.500 6M16 5.500a3.500 3.500 0 0 1 0 6.500M18 14.500c2.500.7 3.500 2.700 3.500 5.500"/></svg><span data-t="people">People</span></a>
   <a href="#/remind"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></svg><span data-t="reminders">Reminders</span></a>
@@ -24,7 +24,7 @@
 <script>
 // An old Android System WebView cannot run the app. Tell the user what to do.
 setTimeout(function () {
-  var e = document.querySelector('#view > .empty');
+  var e = document.querySelector('#loading .empty');
   if (e && /^Opening/.test(e.textContent)) e.textContent = 'The app cannot open. Update "Android System WebView" and "Chrome" in the Play Store, then try again.';
 }, 8000);
 </script>

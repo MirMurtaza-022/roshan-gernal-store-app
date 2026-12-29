@@ -81,3 +81,6 @@ dialog form.gave,dialog form.got{color:var(--ink)}
 .stack{display:grid;gap:10px}.asklock{flex-wrap:wrap}.asklock button{min-height:44px}.asklock .grow{flex-basis:70%}
 .log{list-style:none;margin:0;padding:0 16px 20px}.log li{padding:11px 0;border-bottom:1px solid var(--rule);display:flex;gap:12px;align-items:center}.log b,.log small{display:block;overflow-wrap:anywhere}.log b{font-weight:600}.log small{color:var(--soft);font-size:.88rem}.log .day{display:block;background:none;border:0;padding:16px 0 2px;font-weight:700}.log .alert b{color:var(--gave)}
 .pick{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--rule)}.pick input{width:22px;height:22px;min-height:0;flex:none}.pick b,.pick small{display:block}#drive p{margin:0;overflow-wrap:anywhere}
+/* The logo has dark blue parts, so it is always on white. */
+#loading{position:fixed;inset:0;z-index:50;background:#fff;display:grid;place-content:center;justify-items:center}#loading .empty{color:#64748b;padding:26px 24px 0;margin:0;max-width:340px}
+.brand{display:flex;gap:12px;align-items:center}.brand img{background:#fff;border-radius:14px;padding:3px}

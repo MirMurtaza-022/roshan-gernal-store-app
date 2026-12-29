@@ -1,4 +1,8 @@
 { "releases": [
+  { "code": 11, "version": "2.9", "new": {
+    "english": ["Khanta has a new logo."],
+    "urdu": ["Khanta کا نیا لوگو۔"],
+    "roman": ["Khanta ka naya logo."] } },
   { "code": 10, "version": "2.8", "new": {
     "english": ["Automatic backup in your own Google Drive. Open Settings and tap Connect Google Drive.", "New phone? Connect the same Google account and get your khata back."],
     "urdu": ["آپ کی اپنی گوگل ڈرائیو میں خودکار بیک اپ۔ سیٹنگز کھولیں اور گوگل ڈرائیو جوڑیں دبائیں۔", "نیا فون؟ وہی گوگل اکاؤنٹ جوڑیں اور اپنا کھاتہ واپس لائیں۔"],

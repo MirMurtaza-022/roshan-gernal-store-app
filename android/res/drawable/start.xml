@@ -1,0 +1,5 @@
+<!-- The screen while the app starts: the full logo on white. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+  <item android:drawable="@color/logo_back"/>
+  <item android:gravity="center" android:width="240dp" android:height="235dp"><bitmap android:src="@drawable/full_logo" android:gravity="fill"/></item>
+</layer-list>
