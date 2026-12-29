@@ -6,7 +6,7 @@ from phone import *
 
 files, asked, state = [], [], {'mode': ''}
 class Google(BaseHTTPRequestHandler):
-    protocol_version = 'HTTP/1.1'
+    # Each answer closes its connection, so that "no internet" below is real.
     def log_message(self, *a): pass
     def reply(self, code, body=b''):
         if isinstance(body, dict): body = json.dumps(body).encode()
@@ -83,14 +83,14 @@ def main():
     files.append({**files[0], 'id': 'other', 'name': 'khanta-0123abcd-2024-01-01.json.gz', 'modifiedTime': '2024-01-01T10:00:00.000Z'})
     first = files[0]['id']
     launch(); settings(); scroll_to('Last backup: Today'); shot('drive-2-on'); tap_far('^Back up now$')
-    until(lambda: len(files) == 31, f'{len(files)} files'); ids = {f['id'] for f in files}
+    until(lambda: len(files) == 31, 'more than 30 days of backups stay'); time.sleep(5); ids = {f['id'] for f in files}
     assert first not in ids and 'other' in ids and 'old35' in ids and 'old1' not in ids, ids
 
     step('Drive is full, then Google wants permission again')
     state['mode'] = 'full'; tap_far('^Back up now$'); message('Your Google Drive is full'); shot('drive-3-full')
     state['mode'] = 'auth'; tap_far('^Back up now$'); message('Google needs your permission')
     tap('^People$'); find('^Google Drive backup needs your help$'); shot('drive-4-home')
-    state['mode'] = ''; settings(); n = len(asked); tap_far('^Connect Google Drive$'); until(lambda: ('POST', '/upload/drive/v3/files') in asked[n:], 'no backup after the new permission'); time.sleep(4); find('^Back up now$')
+    state['mode'] = ''; settings(); n = len(asked); tap_far('^Connect Google Drive$'); until(lambda: ('POST', '/upload/drive/v3/files') in asked[n:], 'no backup after the new permission'); time.sleep(5); find('^Back up now$')
     assert not any('Google needs' in label(x) for x in nodes()), 'the problem is solved'
 
     step('no internet')
