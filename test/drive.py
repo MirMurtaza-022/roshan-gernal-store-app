@@ -97,7 +97,7 @@ def main():
     adb('reverse', '--remove', 'tcp:4173'); tap_far('^Back up now$'); message('Google Drive did not answer'); adb('reverse', 'tcp:4173', 'tcp:4173')
 
     step('a new phone: connect and get the khata back')
-    sh(f'pm clear {PKG}'); count = len(files); launch(); find('Your khata is empty')
+    sh(f'pm clear {PKG}'); time.sleep(4); count = len(files); launch(); find('Your khata is empty')
     settings(); tap_far('^Connect Google Drive$'); find('^Select a backup'); find('People: 1 . Other phone'); shot('drive-5-restore')
     assert len(files) == count, 'the empty phone saved something'
     tap_last('^Restore from Drive$'); allow(); tap('^People$'); find('^Give more to Ali$'); find('Rs 1,000')
