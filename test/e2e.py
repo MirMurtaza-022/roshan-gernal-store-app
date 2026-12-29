@@ -81,7 +81,7 @@ def main():
 
     step('save a backup, erase the app, restore')
     tap('^Settings$'); find('^Shop name'); tap_far('^Save backup$')
-    find('^khanta-backup-.*'); tap('(?i)^save$'); find('^Backup$')
+    find('^khanta-backup-.*'); tap('(?i)^save$'); find('^Backup file$')
     for _ in range(10):
         files = sh('find /sdcard/ -name "khanta-backup-*.json" -size +0 2>/dev/null', False).split()
         if files: break

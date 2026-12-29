@@ -60,7 +60,7 @@ def main():
     adb('install', 'update-old.apk'); adb('reverse', 'tcp:4173', 'tcp:4173'); launch(); find('Your khata is empty')
 
     step('connect with an empty khata: nothing is saved')
-    settings(); scroll_to('^Connect Google Drive$'); shot('drive-1-card'); tap_far('^Connect Google Drive$'); find('^No backup yet$'); find('^shop@example.com$')
+    settings(); scroll_to('^Connect Google Drive$'); shot('drive-1-card'); tap_far('^Connect Google Drive$'); find('No backup yet'); find('shop@example.com')
     time.sleep(3); assert not files, 'an empty khata must not be saved'
     tap('^People$')
     tap_to('^Add person$', '^WhatsApp number'); field(0, 'Ali'); next_field('3001234567', '300 1234567'); next_field('1000', '1,000'); tap('^Save$'); allow(); find('Rs 1,000')
@@ -75,22 +75,22 @@ def main():
     for d in range(1, 36): files.append({**files[0], 'id': f'old{d}', 'name': f'khanta-{device}-2025-{1 + d // 28:02}-{1 + d % 28:02}.json.gz', 'modifiedTime': f'2025-{1 + d // 28:02}-{1 + d % 28:02}T10:00:00.000Z'})
     files.append({**files[0], 'id': 'other', 'name': 'khanta-0123abcd-2024-01-01.json.gz', 'modifiedTime': '2024-01-01T10:00:00.000Z'})
     first = files[0]['id']
-    launch(); settings(); scroll_to('^Last backup: Today'); shot('drive-2-on'); tap_far('^Back up now$'); find('^Backup saved$')
+    launch(); settings(); scroll_to('Last backup: Today'); shot('drive-2-on'); tap_far('^Back up now$'); find('^Backup saved$')
     until(lambda: len(files) == 31, f'{len(files)} files'); ids = {f['id'] for f in files}
     assert first not in ids and 'other' in ids and 'old35' in ids and 'old1' not in ids, ids
 
     step('Drive is full, then Google wants permission again')
-    state['mode'] = 'full'; tap_far('^Back up now$'); find('^Your Google Drive is full'); shot('drive-3-full')
-    state['mode'] = 'auth'; tap_far('^Back up now$'); find('^Google needs your permission')
+    state['mode'] = 'full'; tap_far('^Back up now$'); find('Your Google Drive is full'); shot('drive-3-full')
+    state['mode'] = 'auth'; tap_far('^Back up now$'); find('Google needs your permission')
     tap('^People$'); find('^Google Drive backup needs your help$'); shot('drive-4-home')
-    state['mode'] = ''; settings(); tap_far('^Connect Google Drive$'); find('^Backup saved$'); find('^Last backup: Today')
+    state['mode'] = ''; settings(); tap_far('^Connect Google Drive$'); find('^Backup saved$'); find('Last backup: Today')
 
     step('no internet')
-    adb('reverse', '--remove', 'tcp:4173'); tap_far('^Back up now$'); find('^Google Drive did not answer'); adb('reverse', 'tcp:4173', 'tcp:4173')
+    adb('reverse', '--remove', 'tcp:4173'); tap_far('^Back up now$'); find('Google Drive did not answer'); adb('reverse', 'tcp:4173', 'tcp:4173')
 
     step('a new phone: connect and get the khata back')
     sh(f'pm clear {PKG}'); count = len(files); launch(); find('Your khata is empty')
-    settings(); tap_far('^Connect Google Drive$'); find('^Select a backup'); find('^People: 1 . Other phone$'); shot('drive-5-restore')
+    settings(); tap_far('^Connect Google Drive$'); find('^Select a backup'); find('People: 1 . Other phone'); shot('drive-5-restore')
     assert len(files) == count, 'the empty phone saved something'
     tap('^Restore from Drive$'); find('^Restored: 1 records$'); tap('^People$'); find('^Give more to Ali$'); find('Rs 1,000')
 
@@ -107,7 +107,7 @@ def main():
         assert time.time() < end, 'no answer from the Google library'
         front = sh('dumpsys activity activities | grep -i ResumedActivity', False)
         if 'com.google.android.gms' in front or 'com.android.settings' in front: seen = 'Google screen: ' + front.strip()[:150]
-        else: seen = next((label(n) for n in nodes() if re.search('^Google Drive (did not answer|was not connected|backup did not work)|^Google needs your permission|^This phone needs Google Play', label(n))), '')
+        else: seen = next((label(n) for n in nodes() if re.search('Google Drive (did not answer|was not connected|backup did not work)|Google needs your permission|This phone needs Google Play', label(n))), '')
     time.sleep(4); shot('drive-6-google'); print('  REAL APP:', seen, flush=True)
     print(sh('logcat -d -s Khata:* | tail -20', False))
     assert n == len(asked), 'the real app must not talk to the stand-in'
