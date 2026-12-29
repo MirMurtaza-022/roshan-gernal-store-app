@@ -7,3 +7,4 @@ android/build/
 *.pass
 .vercel/
 .env*
+android/libs/

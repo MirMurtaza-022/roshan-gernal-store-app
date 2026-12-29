@@ -23,7 +23,7 @@ import org.json.JSONObject;
 public class MainActivity extends Activity {
     // Google reserves this host for files inside an app. It never goes to the internet.
     private static final String HOST = "appassets.androidplatform.net";
-    private static final int SAVE = 1, OPEN = 2, CONTACT = 4, ALLOW_UPDATE = 5;
+    private static final int SAVE = 1, OPEN = 2, CONTACT = 4, ALLOW_UPDATE = 5, DRIVE = 6;
     private WebView web;
     private String pendingBackup, pendingContact;
     private ValueCallback<Uri[]> fileCallback;
@@ -37,7 +37,7 @@ public class MainActivity extends Activity {
         s.setDomStorageEnabled(true);
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
-        s.setBlockNetworkLoads(true); // The screens never use the internet. Only Updater does.
+        s.setBlockNetworkLoads(true); // The screens never use the internet. Only Updater and Drive do.
         web.addJavascriptInterface(new Bridge(), "Android");
         web.setWebViewClient(new WebViewClient() {
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
@@ -87,6 +87,7 @@ public class MainActivity extends Activity {
     @Override protected void onActivityResult(int code, int result, Intent data) {
         Uri uri = result == RESULT_OK && data != null ? data.getData() : null;
         if (code == CONTACT && uri != null) readContact(uri);
+        if (code == DRIVE) Drive.connected(getApplicationContext(), data);
         if (code == ALLOW_UPDATE) {
             if (getPackageManager().canRequestPackageInstalls()) Updater.start(this); else js("appUpdateState('permission',0)");
         }
@@ -186,6 +187,11 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void hidePreview(boolean hide) {
             if (Build.VERSION.SDK_INT >= 33) runOnUiThread(() -> setRecentsScreenshotEnabled(!hide));
         }
+        /** Google Drive backup. The answers go to appDrive(). */
+        @JavascriptInterface public void driveConnect() { Drive.connect(MainActivity.this, DRIVE); }
+        @JavascriptInterface public void driveSave(String email, String device, String day, int people, String text) { Drive.save(getApplicationContext(), email, device, day, people, text); }
+        @JavascriptInterface public void driveList(String email) { Drive.list(getApplicationContext(), email); }
+        @JavascriptInterface public void driveGet(String email, String id) { Drive.get(getApplicationContext(), email, id); }
         @JavascriptInterface public void checkUpdate() { Updater.check(getApplicationContext()); }
         /** The first time, Android wants the user to allow this app to install its updates. */
         @JavascriptInterface public void startUpdate() {

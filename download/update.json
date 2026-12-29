@@ -1,4 +1,8 @@
 { "releases": [
+  { "code": 10, "version": "2.8", "new": {
+    "english": ["Automatic backup in your own Google Drive. Open Settings and tap Connect Google Drive.", "New phone? Connect the same Google account and get your khata back."],
+    "urdu": ["آپ کی اپنی گوگل ڈرائیو میں خودکار بیک اپ۔ سیٹنگز کھولیں اور گوگل ڈرائیو جوڑیں دبائیں۔", "نیا فون؟ وہی گوگل اکاؤنٹ جوڑیں اور اپنا کھاتہ واپس لائیں۔"],
+    "roman": ["Aap ki apni Google Drive mein khud backup. Settings kholein aur Google Drive connect karein dabayein.", "Naya phone? Wohi Google account connect karein aur apna khata wapas layein."] } },
   { "code": 9, "version": "2.7", "new": {
     "english": ["Lock the app with a PIN or fingerprint. Open Settings and tap Make a PIN.", "Bring back deleted people and records for 30 days, and see the history of all changes.", "The WhatsApp reminder shows your account number without a link.", "The app removes old deleted data by itself, so it stays small."],
     "urdu": ["ایپ کو پن یا فنگر پرنٹ سے لاک کریں۔ سیٹنگز کھولیں اور پن بنائیں دبائیں۔", "حذف شدہ لوگ اور اندراج 30 دن تک واپس لائیں، اور تمام تبدیلیوں کی ہسٹری دیکھیں۔", "واٹس ایپ یاد دہانی میں لنک کے بغیر آپ کا اکاؤنٹ نمبر ہوتا ہے۔", "ایپ پرانا حذف شدہ ڈیٹا خود ہٹا دیتی ہے، تاکہ جگہ کم لگے۔"],

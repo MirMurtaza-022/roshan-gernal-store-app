@@ -2,6 +2,7 @@ import * as c from './core.js';
 import { translate, languages, locale } from './i18n.js';
 import { loadAll, save, onOtherTab } from './store.js';
 import { makeLock } from './lock.js';
+import { makeDrive } from './drive.js';
 
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
@@ -13,7 +14,7 @@ let people = [], entries = [], history = [], logShown = 100, settings = defaults
 
 async function reload() {
   const d = await loadAll();
-  people = d.people; entries = d.entries; history = d.history; lock.load(d.device.find(r => r.id === 'lock')); settings = { ...defaults, ...d.settings[0] };
+  people = d.people; entries = d.entries; history = d.history; lock.load(d.device.find(r => r.id === 'lock')); drive.load(d.device.find(r => r.id === 'drive')); settings = { ...defaults, ...d.settings[0] };
   const bal = balances();
   const n = livePeople().filter(p => (bal.get(p.id) ?? 0) > 0).length;
   native?.setReminder(n, t('notifyTitle'), t('notifyText', { n }));
@@ -82,6 +83,12 @@ const I = {
   check: 'M5 12.500l4.500 4.500L19 7.500', close: 'M6 6l12 12M18 6L6 18', bin: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v5M14 11v5', down: 'M12 4v11M7 11l5 5 5-5M5 20h14', wallet: 'M4 6h13v3M4 6v13h16V9H4M16 14h.01', go: 'M9 6l6 6-6 6', bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4', chat: 'M4 20l1.500-4A8 8 0 1 1 9 19z',
 };
 const lock = makeLock({ t, esc, icon, native, save: (row, act, details) => save({ device: row ? [row] : [], history: act ? logRows([{ act, ...details }]) : [] }) });
+const drive = makeDrive({
+  native, save: (row, act, details) => save({ device: [row], history: act ? logRows([{ act, ...details }]) : [] }),
+  // The mark changes with each new, changed or removed row.
+  backup: () => { const rows = [...people, ...entries, settings]; return { get text() { return backupText(); }, people: livePeople().length || people.filter(p => !p.gone).length, mark: `${people.length} ${entries.length} ${rows.reduce((m, r) => Math.max(m, r.updatedAt), 0)}` }; },
+  changed: () => { const card = $('#drive'); if (card) card.innerHTML = driveCard(); },
+});
 const hue = s => [...s].reduce((h, ch) => (h * 31 + ch.codePointAt(0)) % 6, 0);
 const initials = name => { const p = name.trim().split(/\s+/).filter(Boolean); return p.length ? [...p[0]][0] + (p.length > 1 && /^[\x00-\x7f]+$/.test(name) ? [...p.at(-1)][0] : '') : '?'; };
 const avatar = (name, big = '') => `<span class="av h${hue(name.trim())} ${big}" aria-hidden="true">${esc(initials(name).toUpperCase())}</span>`;
@@ -117,6 +124,7 @@ function home() {
     <div class="totals"><div><span>${w('willGet')}</span><strong>${cash(live.reduce((s, b) => s + Math.max(b, 0), 0))}</strong></div><div><span>${w('mustPayTotal')}</span><strong>${cash(pay)}</strong></div></div>`;
   const news = releases()[0];
   view.innerHTML = `${news && !selected ? `<button class="notice update" data-act="see-update">${icon(I.down)}<span class="grow">${esc(t('update', { v: news.version }))}<small>${w('updateSee')}</small></span>${icon(I.go, 'flip')}</button>` : ''}${waiting && !selected ? `<a class="notice" href="#/remind">${icon(I.bell)}<span>${esc(t('banner', { n: waiting }))}</span></a>` : ''}
+    ${drive.late && !selected ? `<a class="notice" href="#/settings">${icon(I.down)}<span>${w('driveLate')}</span></a>` : ''}
     ${live.length && !lock.on && !selected && !localStorage.getItem('noLock') ? `<div class="notice asklock">${icon(I.lock)}<span class="grow">${w('lockAsk')}</span><button class="primary" data-act="lock-make">${w('pinMake')}</button><button class="plain" data-act="lock-later">${w('later')}</button></div>` : ''}
     ${live.length ? `<div class="search">${icon(I.search)}<input id="search" type="search" placeholder="${w('find')}" aria-label="${w('find')}" value="${esc(query)}"></div>
     <div class="chips">${Object.keys(filters).map(f => `<button class="chip" data-act="filter" data-id="${f}" aria-pressed="${filter === f}">${w(f)}</button>`).join('')}</div>` : ''}
@@ -238,6 +246,43 @@ function accountForm(a) {
   show();
 }
 
+const clock = at => new Date(at).toLocaleTimeString(locale(settings.appLanguage), { hour: 'numeric', minute: '2-digit', hour12: true });
+const moment = at => `${niceDate(c.isoDate(new Date(at)))}, ${clock(at)}`;
+let driveBusy = false;
+function driveCard() {
+  const off = driveBusy ? ' disabled' : '', again = ['auth', 'google'].includes(drive.error);
+  const connect = `<button class="primary" data-act="drive-connect"${off}>${driveBusy ? w('driveWait') : w('driveConnect')}</button>`;
+  if (!drive.on) return `<h2>${w('drive')}</h2><p class="hint">${w('driveHint')}</p>${connect}`;
+  return `<h2>${w('drive')}</h2><p><bdi>${esc(drive.email)}</bdi><br><b>${drive.savedAt ? esc(t('driveLast', { time: moment(drive.savedAt) })) : w('driveNever')}</b></p>
+    ${drive.error ? `<p class="error" role="alert">${w(`drive_${drive.error}`)}</p>` : drive.late ? `<p class="error" role="alert">${w('driveLateHint')}</p>` : ''}
+    ${again ? connect : `<button class="primary" data-act="drive-save"${off}>${driveBusy ? w('driveWait') : w('driveSave')}</button>`}
+    <button data-act="drive-list"${off}>${w('driveGet')}</button><button class="danger" data-act="drive-stop"${off}>${w('driveStop')}</button>`;
+}
+// Shows "Please wait" while Google answers. Returns null after an error, which the user sees.
+async function driveWork(work) {
+  if (driveBusy) return null;
+  const show = on => { driveBusy = on; const card = $('#drive'); if (card) card.innerHTML = driveCard(); };
+  show(true);
+  let a;
+  try { a = await work(); } finally { show(false); }
+  if (a.ok) return a;
+  say(t(`drive_${a.error}`));
+  return null;
+}
+function driveForm(files) {
+  if (lock.locked) return;
+  if (!files.length) return say(t('driveNone'));
+  openForm(t('driveGet'), `<p class="hint">${w('drivePick')}</p>${files.slice(0, 60).map((f, i) => `<label class="pick"><input type="radio" name="file" value="${esc(f.id)}"${i ? '' : ' checked'}><span><b>${esc(moment(f.at))}</b><small>${esc(t('drivePeople', { n: f.people }))} · ${w(f.here ? 'driveHere' : 'driveOther')}</small></span></label>`).join('')}`, async f => {
+    if (!await lock.confirm()) return false;
+    const a = await drive.get(f.file);
+    if (!a.ok) return t(`drive_${a.error}`);
+    let data;
+    try { data = JSON.parse(a.text); } catch { /* handled below */ }
+    if (!c.validBackup(data)) return t('backupBad');
+    await restore(data);
+  }, t('driveGet'));
+}
+
 function settingsPage() {
   top.innerHTML = `<h1>${w('settings')}</h1>`;
   view.innerHTML = `<div class="card"><h2>${w('appLang')}</h2><div class="chips">${Object.entries(languages).map(([k, v]) => `<button class="chip" data-act="language" data-id="${k}" aria-pressed="${settings.appLanguage === k}">${v}</button>`).join('')}</div></div>
@@ -249,6 +294,7 @@ function settingsPage() {
     <div class="card stack"><h2>${w('lock')}</h2><p class="hint">${w(lock.on ? 'lockOn' : 'lockHint')}</p>${lock.on ? `<button data-act="lock-change">${w('pinChange')}</button>${lock.finger || native?.fingerReady?.() ? `<button data-act="lock-finger">${w(lock.finger ? 'fingerOff' : 'finger')}</button>${lock.finger ? '' : `<p class="hint">${w('fingerHint')}</p>`}` : ''}<button class="danger" data-act="lock-off">${w('pinOff')}</button>` : `<button class="primary" data-act="lock-make">${icon(I.lock)}${w('pinMake')}</button>`}</div>
     <a class="contact paylink" href="#/deleted">${icon(I.bin)}<b class="grow">${w('bin')}</b>${icon(I.go, 'flip')}</a>
     <a class="contact paylink" href="#/history">${icon(I.clock)}<span class="grow"><b>${w('history')}</b><small>${w('historyHint')}</small></span>${icon(I.go, 'flip')}</a>
+    ${drive.ready ? `<div class="card stack" id="drive">${driveCard()}</div>` : ''}
     <div class="card"><h2>${w('backup')}</h2><p class="hint">${w('backupHint')}</p><div class="pair"><button data-act="export">${w('backupSave')}</button><button data-act="import">${w('backupOpen')}</button></div><input type="file" id="file" accept=".json,application/json" hidden></div>${native?.versionName ? `<div class="card"><p class="hint" id="version">${esc(t('version', { v: native.versionName() }))}</p><button data-act="check-update">${w('updateCheck')}</button></div>` : ''}<p class="hint pad" id="space"></p>`;
   navigator.storage?.estimate?.().then(e => { const p = $('#space'); if (p) p.textContent = t('space', { n: ((e.usage ?? 0) / 1048576).toFixed(1) }); }).catch(() => {});
 }
@@ -262,11 +308,11 @@ function deletedPage() {
   view.innerHTML = `<p class="hint pad gap">${w('binHint')}</p>${rows.length ? `<ul class="log">${rows.map(x => `<li><span class="grow"><b>${esc(x.name)}</b>${x.text ? `<small>${esc(x.text)}</small>` : ''}<small>${esc(t('binDays', { n: days(x.r) }))}</small></span>${x.side}<button data-act="${x.act}" data-id="${esc(x.r.id)}">${w('binBack')}</button></li>`).join('')}</ul>` : `<p class="empty">${w('binEmpty')}</p>`}`;
 }
 function historyPage() {
-  const list = [...history].sort((a, b) => b.at - a.at), time = at => new Date(at).toLocaleTimeString(locale(settings.appLanguage), { hour: 'numeric', minute: '2-digit', hour12: true });
+  const list = [...history].sort((a, b) => b.at - a.at), time = clock;
   const more = h => [h.type && t(h.type), h.amount && (h.wasAmount ? `${money(h.wasAmount)} → ${money(h.amount)}` : money(h.amount)), h.was && `${h.was} → ${h.name}`, time(h.at)].filter(Boolean).map(s => `<bdi>${esc(s)}</bdi>`).join(' · ');
   let day = '';
   top.innerHTML = backBar(t('history'));
-  view.innerHTML = list.length ? `<ul class="log">${list.slice(0, logShown).map(h => { const d = c.isoDate(new Date(h.at)); return `${d === day ? '' : `<li class="day">${esc(niceDate(day = d))}</li>`}<li${/^(delete|pinWrong|pinCode|pinOff)/.test(h.act) ? ' class="alert"' : ''}><span class="grow"><b>${esc(t(`h_${h.act}`, h))}</b><small>${more(h)}</small></span></li>`; }).join('')}</ul>${list.length > logShown ? `<div class="accounts"><button data-act="log-more">${w('showAll')}</button></div>` : ''}` : `<p class="empty">${w('historyEmpty')}</p>`;
+  view.innerHTML = list.length ? `<ul class="log">${list.slice(0, logShown).map(h => { const d = c.isoDate(new Date(h.at)); return `${d === day ? '' : `<li class="day">${esc(niceDate(day = d))}</li>`}<li${/^(delete|pinWrong|pinCode|pinOff|driveO)/.test(h.act) ? ' class="alert"' : ''}><span class="grow"><b>${esc(t(`h_${h.act}`, h))}</b><small>${more(h)}</small></span></li>`; }).join('')}</ul>${list.length > logShown ? `<div class="accounts"><button data-act="log-more">${w('showAll')}</button></div>` : ''}` : `<p class="empty">${w('historyEmpty')}</p>`;
 }
 
 function render() {
@@ -439,9 +485,12 @@ window.appUpdateState = (state, n) => {
   if (place) { place.textContent = text; place.scrollIntoView({ block: 'nearest' }); } else if (state !== 'progress') say(text);
 };
 
-function exportBackup() {
+function backupText() {
   const kept = list => list.filter(r => !r.gone);
-  const text = JSON.stringify({ app: 'roshan-gernal-store', version: 1, people: kept(people), entries: kept(entries), settings }), name = `khanta-backup-${c.isoDate(new Date())}.json`;
+  return JSON.stringify({ app: 'roshan-gernal-store', version: 1, people: kept(people), entries: kept(entries), settings });
+}
+function exportBackup() {
+  const text = backupText(), name = `khanta-backup-${c.isoDate(new Date())}.json`;
   if (native) return native.saveBackup(name, text);
   const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
   Object.assign(document.createElement('a'), { href: url, download: name }).click();
@@ -452,6 +501,9 @@ async function importBackup(file) {
   let data;
   try { data = JSON.parse(await file.text()); } catch { /* handled below */ }
   if (!c.validBackup(data)) return say(t('backupBad'));
+  await restore(data);
+}
+async function restore(data) {
   // Merge: the newest copy of each record stays, so a restore never erases newer work.
   const newer = (incoming, mine) => { const m = new Map(mine.map(r => [r.id, r.updatedAt])); return incoming.filter(r => r.updatedAt > (m.get(r.id) ?? -1)); };
   const rows = { people: newer(data.people, people), entries: newer(data.entries, entries) };
@@ -531,6 +583,18 @@ const actions = {
     dialog.close();
     say(t('deleted'), () => saveSettings({ accounts: old }));
   },
+  'drive-connect': async () => {
+    if (!await lock.confirm()) return;
+    const a = await driveWork(() => drive.connect());
+    if (!a) return;
+    // A new phone: offer the old records first. An empty khata is never saved.
+    if (!people.some(p => !p.gone) && a.files.length) return driveForm(a.files);
+    if (!people.some(p => !p.gone)) return say(t('h_driveOn', { name: drive.email }));
+    if (await driveWork(() => drive.saveNow())) say(t('backupOk'));
+  },
+  'drive-save': async () => { if (await driveWork(() => drive.saveNow())) say(t('backupOk')); },
+  'drive-list': async () => { const a = await driveWork(() => drive.list()); if (a) driveForm(a.files); },
+  'drive-stop': () => openForm(t('driveStop'), `<p>${esc(t('driveStopHint', { name: drive.email }))}</p>`, async () => { if (!await lock.confirm()) return false; await drive.stop(); await reload(); }, t('driveStop')),
   remind, close: () => dialog.close(), export: exportBackup, // The browser opens the file list only soon after a tap, so a fingerprint is not enough here.
   import: async () => { if (await lock.confirm(true)) $('#file').click(); },
 };
@@ -596,6 +660,10 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) { leftAt = { clock: Date.now(), run: performance.now() }; return; }
   if (awayTooLong()) lock.lock().then(async opened => { if (opened) await reload(); await tidy(); if (opened && location.hash === '#/history') render(); }).catch(console.error);
 });
+// Save to Google Drive when the user opens or leaves the app, and also while it stays open.
+const driveTick = () => drive.tick().catch(console.error);
+document.addEventListener('visibilitychange', driveTick);
+setInterval(driveTick, 5 * 60e3);
 // Refresh when the app comes back: the date can be different now. Keep typed text on Settings.
 document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (!location.hash.startsWith('#/settings')) render(); if (Date.now() - checkedAt > 6 * 3600e3) checkUpdate(); });
 onOtherTab(() => run(async () => { await reload(); if (!location.hash.startsWith('#/settings')) render(); }));
@@ -620,6 +688,7 @@ try {
   render();
   toNewest();
   checkUpdate();
+  driveTick();
 } catch (err) {
   console.error(err);
   view.innerHTML = `<p class="empty">${w('cantOpen')}</p>`;

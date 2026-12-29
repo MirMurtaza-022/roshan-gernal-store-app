@@ -180,6 +180,14 @@ export function waitLeft({ wrong, at }, now) {
   return Math.max(0, all - Math.max(0, now - at));
 }
 
+// The backups in Google Drive, newest first. Drive also gives files that this app version does not know: leave them out.
+export function driveFiles(files, device) {
+  return (Array.isArray(files) ? files : []).flatMap(f => {
+    const m = /^khanta-([0-9a-f]{8})-\d{4}-\d{2}-\d{2}\.json\.gz$/.exec(f?.name), at = Date.parse(f?.modifiedTime);
+    return m && at && typeof f.id === 'string' ? [{ id: f.id, at, here: m[1] === device, people: Number(f.appProperties?.people) || 0 }] : [];
+  }).sort((a, b) => b.at - a.at);
+}
+
 export function validBackup(data) {
   const date = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
   return data?.app === 'roshan-gernal-store' && Array.isArray(data.people) && Array.isArray(data.entries)

@@ -1,5 +1,8 @@
 <resources>
   <!-- Where the app looks for updates. The update test builds a copy with its own local address. -->
   <string name="update_site">https://roshan-gernal-store-app.vercel.app</string>
+  <string name="drive_site">https://www.googleapis.com</string>
+  <!-- Always empty in the real app. The Drive test builds a copy with a stand-in for Google. -->
+  <string name="drive_test_key"></string>
   <bool name="cleartext">false</bool>
 </resources>

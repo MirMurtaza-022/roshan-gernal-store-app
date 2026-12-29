@@ -1,6 +1,6 @@
 // Records live in IndexedDB on this device. Deleted records stay as marked rows,
 // and each row has updatedAt, so that cloud sync can be added later.
-// 'device' has the app lock. It never goes into a backup file.
+// 'device' has the app lock and the state of the Google Drive backup. It never goes into a backup file.
 const stores = ['people', 'entries', 'settings', 'history', 'device'];
 const opened = new Promise((resolve, reject) => {
   const r = indexedDB.open('roshan-gernal-store', 2);

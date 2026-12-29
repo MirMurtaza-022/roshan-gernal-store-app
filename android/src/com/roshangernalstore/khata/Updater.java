@@ -14,7 +14,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 
 /**
- * The only part of the app that uses the internet. It reads the list of versions and gets the new app file.
+ * Looks for a new version of the app. It reads the list of versions and gets the new app file.
  * It sends no records. Android installs the file only if it has the same signing key as this app.
  */
 public class Updater extends BroadcastReceiver {

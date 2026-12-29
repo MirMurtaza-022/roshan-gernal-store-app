@@ -80,7 +80,7 @@ test('update list', async () => {
   assert.deepEqual([all[0].code, all[0].version], [Number(code), version]);
   for (const r of all) for (const l of ['english', 'urdu', 'roman']) assert.equal(r.new[l].length, r.new.english.length);
   assert.deepEqual(c.newReleases(text, Number(code)), []);
-  assert.deepEqual(c.newReleases(text, 5).map(r => r.version), ['2.7', '2.6', '2.5', '2.4']);
+  assert.deepEqual(c.newReleases(text, 5).map(r => r.version), ['2.8', '2.7', '2.6', '2.5', '2.4']);
   for (const bad of [null, '', '<html>', '{}', '{"releases":[null,{"code":"9"},{"code":99,"version":"9","new":{}}]}']) assert.deepEqual(c.newReleases(bad, 0), []);
 });
 test('history of changes', () => {
@@ -115,6 +115,12 @@ test('PIN rules', () => {
   assert.equal(c.waitLeft({ wrong: 50, at: 0 }, 0), 3600e3);
   assert.equal(c.waitLeft({ wrong: 5, at: 100e3 }, 0), 30e3);
   assert.equal(c.waitLeft({ wrong: 5, at: 0 }, 31e3), 0);
+});
+test('Google Drive backup list', () => {
+  const f = (device, day, more) => ({ id: day, name: `khanta-${device}-${day}.json.gz`, modifiedTime: `${day}T10:00:00.000Z`, appProperties: { people: '3' }, ...more });
+  const list = c.driveFiles([f('aaaaaaaa', '2026-12-01'), f('bbbbbbbb', '2026-12-03'), f('aaaaaaaa', '2026-12-02', { appProperties: undefined }), { id: 'x', name: 'other.txt', modifiedTime: '2026-12-09T10:00:00Z' }, f('aaaaaaaa', '2026-12-04', { modifiedTime: 'bad' }), null], 'aaaaaaaa');
+  assert.deepEqual(list.map(x => [x.id, x.here, x.people]), [['2026-12-03', false, 3], ['2026-12-02', true, 0], ['2026-12-01', true, 3]]);
+  assert.deepEqual(c.driveFiles(undefined, ''), []);
 });
 test('backup check', () => {
   assert.equal(c.validBackup({ app: 'roshan-gernal-store', people: [], entries: [] }), true);
