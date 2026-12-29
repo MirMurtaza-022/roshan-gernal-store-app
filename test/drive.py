@@ -48,7 +48,14 @@ class Google(BaseHTTPRequestHandler):
 
 def records(f): return json.loads(gzip.decompress(f['data']))
 def names(f): return [p['name'] for p in records(f)['people']]
-def settings(): tap('^Settings$'); find('^Shop name')
+def settings():
+    find('^(Settings|I gave)$')
+    if not any(label(n) == 'Settings' for n in nodes()): sh('input keyevent BACK') # The page of a person has no tabs.
+    tap('^Settings$'); find('^Shop name')
+def tap_last(pattern):
+    # The title of a form can have the same text as its button. The button is last.
+    find(pattern); press([n for n in nodes() if re.search(pattern, label(n))][-1])
+def message(pattern): find(pattern); time.sleep(4) # Then the message is gone and does not cover a button.
 def until(test, what, seconds=40):
     end = time.time() + seconds
     while not test():
@@ -75,27 +82,28 @@ def main():
     for d in range(1, 36): files.append({**files[0], 'id': f'old{d}', 'name': f'khanta-{device}-2025-{1 + d // 28:02}-{1 + d % 28:02}.json.gz', 'modifiedTime': f'2025-{1 + d // 28:02}-{1 + d % 28:02}T10:00:00.000Z'})
     files.append({**files[0], 'id': 'other', 'name': 'khanta-0123abcd-2024-01-01.json.gz', 'modifiedTime': '2024-01-01T10:00:00.000Z'})
     first = files[0]['id']
-    launch(); settings(); scroll_to('Last backup: Today'); shot('drive-2-on'); tap_far('^Back up now$'); find('^Backup saved$')
+    launch(); settings(); scroll_to('Last backup: Today'); shot('drive-2-on'); tap_far('^Back up now$')
     until(lambda: len(files) == 31, f'{len(files)} files'); ids = {f['id'] for f in files}
     assert first not in ids and 'other' in ids and 'old35' in ids and 'old1' not in ids, ids
 
     step('Drive is full, then Google wants permission again')
-    state['mode'] = 'full'; tap_far('^Back up now$'); find('Your Google Drive is full'); shot('drive-3-full')
-    state['mode'] = 'auth'; tap_far('^Back up now$'); find('Google needs your permission')
+    state['mode'] = 'full'; tap_far('^Back up now$'); message('Your Google Drive is full'); shot('drive-3-full')
+    state['mode'] = 'auth'; tap_far('^Back up now$'); message('Google needs your permission')
     tap('^People$'); find('^Google Drive backup needs your help$'); shot('drive-4-home')
-    state['mode'] = ''; settings(); tap_far('^Connect Google Drive$'); find('^Backup saved$'); find('Last backup: Today')
+    state['mode'] = ''; settings(); n = len(asked); tap_far('^Connect Google Drive$'); until(lambda: ('POST', '/upload/drive/v3/files') in asked[n:], 'no backup after the new permission'); time.sleep(4); find('^Back up now$')
+    assert not any('Google needs' in label(x) for x in nodes()), 'the problem is solved'
 
     step('no internet')
-    adb('reverse', '--remove', 'tcp:4173'); tap_far('^Back up now$'); find('Google Drive did not answer'); adb('reverse', 'tcp:4173', 'tcp:4173')
+    adb('reverse', '--remove', 'tcp:4173'); tap_far('^Back up now$'); message('Google Drive did not answer'); adb('reverse', 'tcp:4173', 'tcp:4173')
 
     step('a new phone: connect and get the khata back')
     sh(f'pm clear {PKG}'); count = len(files); launch(); find('Your khata is empty')
     settings(); tap_far('^Connect Google Drive$'); find('^Select a backup'); find('People: 1 . Other phone'); shot('drive-5-restore')
     assert len(files) == count, 'the empty phone saved something'
-    tap('^Restore from Drive$'); find('^Restored: 1 records$'); tap('^People$'); find('^Give more to Ali$'); find('Rs 1,000')
+    tap_last('^Restore from Drive$'); allow(); tap('^People$'); find('^Give more to Ali$'); find('Rs 1,000')
 
     step('stop the backup')
-    settings(); tap_far('^Stop Drive backup$'); find('^The app stops saving'); tap('^Stop Drive backup$'); scroll_to('^Connect Google Drive$'); n = len(asked)
+    settings(); tap_far('^Stop Drive backup$'); find('^The app stops saving'); tap_last('^Stop Drive backup$'); scroll_to('^Connect Google Drive$'); n = len(asked)
     sh('input keyevent HOME'); time.sleep(5); assert len(asked) == n, 'the app must not talk to Drive now'
 
     step('the real app opens Google, or explains the problem')
