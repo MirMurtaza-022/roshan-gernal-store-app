@@ -1,6 +1,6 @@
 {
   "redirects": [{ "source": "/", "destination": "/roshan-gernal-store.apk", "permanent": false }],
-  "rewrites": [{ "source": "/:type(jazzcash|easypaisa|sadapay|nayapay|raast|bank)", "destination": "/pay.html" }],
+  "rewrites": [{ "source": "/:page(about|privacy)", "destination": "/:page.html" }, { "source": "/:type(jazzcash|easypaisa|sadapay|nayapay|raast|bank)", "destination": "/pay.html" }],
   "headers": [
     { "source": "/roshan-gernal-store.apk", "headers": [
       { "key": "Content-Type", "value": "application/vnd.android.package-archive" },

@@ -12,7 +12,8 @@ createServer(async (req, res) => {
     if (path === '/') path = '/index.html';
     // The payment page, as in download/vercel.json.
     if (/^\/(jazzcash|easypaisa|sadapay|nayapay|raast|bank)$/.test(path)) path = '/pay.html';
-    const base = /^\/(pay\.(html|css|js)|update\.json|roshan-gernal-store\.apk)$/.test(path) ? pay : root, file = normalize(join(base, path));
+    if (/^\/(about|privacy)$/.test(path)) path += '.html';
+    const base = /^\/((pay|about|privacy)\.html|pay\.(css|js)|update\.json|roshan-gernal-store\.apk)$/.test(path) ? pay : root, file = normalize(join(base, path));
     if (!file.startsWith(base + sep)) throw new Error('outside root');
     const body = await readFile(file);
     res.writeHead(200, { 'Content-Type': types[extname(file)] ?? 'application/octet-stream', 'Cache-Control': 'no-cache' });
